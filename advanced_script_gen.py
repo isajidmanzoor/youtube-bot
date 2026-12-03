@@ -131,8 +131,13 @@ Return ONLY this exact JSON format:
   "scenes": [
     {{"time": "0:00", "scene": "section name", "says": "the first 6-10 words of the script where this scene starts, copied exactly", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}
   ],
-  "description_intro": "2 sentences; the first one contains the main phrase people search for this topic (it is shown in search results), both honest and specific to this video",
+  "description_intro": "2 sentences; the FIRST sentence contains seo.primary_keyword word for word (it is shown in search results), both honest and specific to this video",
   "tags": ["12 tags: the exact search phrases a viewer would type for this video, from specific (show, era, match type) to broad (pro wrestling)"],
+  "seo": {{
+    "primary_keyword": "the single phrase people most type into YouTube for this topic, 2-5 words",
+    "secondary_keywords": ["6-8 related phrases people also search for this video, each 2-5 words, no repeats of the primary"],
+    "hashtags": ["3 hashtags specific to THIS video, CamelCase, without the # sign"]
+  }},
   "search_query": "2-4 word stock footage search for the main visual",
   "comment_question": "one specific question to ask viewers in the comments"
 }}
@@ -203,26 +208,52 @@ def _finalize(data, e, video_format, intelligence):
         s["text_overlay"] = str(s.get("text_overlay", "")).strip().upper()[:42]
     data["scenes"] = scenes
 
+    # ── Per-video SEO pack (AI-chosen keywords, with safe fallbacks) ──
+    seo = data.get("seo") if isinstance(data.get("seo"), dict) else {}
+    primary = " ".join(str(seo.get("primary_keyword") or e["topic"]).split())[:60]
+    secondary = [" ".join(str(s).split())[:50] for s in (seo.get("secondary_keywords") or []) if str(s).strip()][:8]
+    vid_hashtags = ["".join(ch for ch in str(h) if ch.isalnum()) for h in (seo.get("hashtags") or []) if str(h).strip()]
+    vid_hashtags = [h for h in vid_hashtags if h][:3]
+
+    # The first ~150 characters show in search, so the keyword intro comes first
+    intro = data.get("description_intro") or f"{primary}: {e['title']} - the full story, broken down."
+    if primary.lower() not in intro.lower():
+        intro = f"{primary} - {intro}"
+    seo_block = ("📌 IN THIS VIDEO\n" + "\n".join(f"• {s}" for s in secondary[:6]) + "\n\n") if secondary else ""
+
+    hash_pool = vid_hashtags + ["WWE", "AEW", "Wrestling", "ProWrestling",
+                                e["promotion"].replace(" ", ""), e["show"].replace(" ", "")]
+    seen_h, hashtags = set(), []
+    for h in hash_pool:
+        if h and h.lower() not in seen_h:
+            hashtags.append(h); seen_h.add(h.lower())
+    hashtag_line = " ".join(f"#{h}" for h in hashtags[:8])
+
     timestamps = "\n".join(f"{s.get('time', '')} - {s.get('scene', '')}" for s in scenes if s.get("time"))
-    intro = data.get("description_intro") or f"{e['title']} - the full story, broken down."
     data["description"] = (
-        f"{intro}\n\n{DISCLAIMER}\n\n"
+        f"{intro}\n\n"
+        + seo_block
         + (f"⏱️ TIMESTAMPS\n{timestamps}\n\n" if timestamps else "")
-        + "🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n\n"
+        + f"🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n{DISCLAIMER}\n\n"
         "⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n"
         "🔔 Subscribe for wrestling breakdowns all week!\n\n"
-        f"#WWE #AEW #Wrestling #ProWrestling #{e['promotion'].replace(' ', '')} #{e['show'].replace(' ', '')}"
+        f"{hashtag_line}"
     )
 
     question = data.get("comment_question") or f"What part of {e['topic'].lower()} should I cover next?"
     data["comment"] = (f"{question} 👇\n\n🤼 {DISCLAIMER}\n"
                        "🔔 Subscribe for more honest wrestling breakdowns!")
 
-    tags = [str(t) for t in data.get("tags", []) if t]
-    for t in ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]:
-        if t not in tags:
-            tags.append(t)
-    data["tags"] = tags[:15]
+    # Tags: primary keyword first, then the model's search phrases, then channel staples
+    tags = [primary] + [str(t) for t in data.get("tags", []) if t] + secondary
+    tags += ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]
+    deduped, seen_t = [], set()
+    for t in tags:
+        k = " ".join(str(t).split()).lower()
+        if k and k not in seen_t:
+            deduped.append(" ".join(str(t).split())); seen_t.add(k)
+    data["tags"] = deduped[:20]  # uploader's clean_tags keeps the total under YouTube's 500-char limit
+    data["seo"] = {"primary_keyword": primary, "secondary_keywords": secondary, "hashtags": hashtags[:8]}
     data["search_query"] = data.get("search_query") or "wrestling ring fight"
 
     data["uniqueness"] = uniqueness_report(data)
@@ -326,6 +357,10 @@ So, back to the question from the start. What decides the outcome is not the mov
         "scenes": scenes,
         "description": f"{e['topic']} - broken down honestly.\n\n{DISCLAIMER}\n\n⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n#WWE #AEW #Wrestling #ProWrestling",
         "tags": ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30]],
+        "seo": {"primary_keyword": e["topic"][:60],
+                "secondary_keywords": ["pro wrestling explained", "wrestling history", f"{e['promotion']} storylines",
+                                        "best wrestling moments", "wrestling match breakdown"],
+                "hashtags": ["WrestlingBreakdown"]},
         "search_query": "wrestling ring fight",
         "comment": f"Which match or moment should I break down next? 👇\n\n🤼 {DISCLAIMER}\n🔔 Subscribe for more honest wrestling breakdowns!",
         "topic": e["topic"],
