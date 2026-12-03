@@ -14,7 +14,9 @@ def get_latest_wrestling_news(limit=3):
 
         titles = re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", content)
         # First <title> is the feed's own name; drop it and anything non-headline
-        titles = [t.strip() for t in titles[1:] if t.strip() and "Google News" not in t][:limit]
+        titles = [t.strip() for t in titles[1:] if t.strip() and "Google News" not in t]
+        # Google News appends " - Publisher" to each headline; drop it so titles read clean
+        titles = [re.sub(r"\s+-\s+[^-]{2,40}$", "", t).strip() for t in titles][:limit]
 
         if titles:
             return titles

@@ -124,7 +124,21 @@ def get_smart_topic() -> dict:
     # Avoid last 30 used topics, and never repeat a topic+format pair
     recent_topics = [v.get("topic", "") for v in brain.get("uploaded_videos", [])[-30:]]
     pool = list(dict.fromkeys(list(ALL_TOPICS) + list(TRENDING_TOPICS)))
-    topic, fmt = pick_angle(pool, recent_topics)
+
+    # Superstar storyline mode: most videos retell the real, current
+    # RAW / SmackDown / Dynamite stories (topics built from live headlines);
+    # the rest rotate through evergreen wrestling history topics
+    news_topics = []
+    try:
+        from news_fetcher import get_latest_wrestling_news
+        news_topics = [f"The Full Story: {h}" for h in get_latest_wrestling_news(limit=6) if len(h) > 25]
+    except Exception:
+        pass
+    fresh_news = [t for t in news_topics if t not in recent_topics]
+    if fresh_news and random.random() < 0.65:
+        topic, fmt = pick_angle(fresh_news, recent_topics)
+    else:
+        topic, fmt = pick_angle(list(dict.fromkeys(news_topics + pool)), recent_topics)
     video_format = format_details(fmt)
 
     # Use best performing palette if we know it, else rotate

@@ -107,6 +107,7 @@ Curiosity questions already used:
 Thumbnail texts already used: {past_thumbs}
 
 HONESTY RULES (YouTube removes or buries channels that break these):
+- When the topic covers a current storyline (RAW, SmackDown, Dynamite), tell it like a fight story - the feud, the attacks, the betrayals, the title stakes, what happened in the ring and on the mic - because wrestling storylines are public TV drama. Use ONLY the news context provided plus widely known events; add nothing beyond them.
 - Wrestlers are real people. NEVER invent match results, injuries, contract news, firings, returns or backstage stories.
 - Rumors must be labeled as rumors ("according to reports", "fans speculate"); never present speculation as confirmed fact.
 - Widely known wrestling history (famous matches, famous moments, eras, match types, how the business works) is fine to explain.
