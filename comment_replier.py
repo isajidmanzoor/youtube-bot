@@ -41,7 +41,7 @@ def get_unanswered_comments(video_id, max_results=10):
 
 def generate_reply(comment_text, author, topic):
     from config import GROQ_API_KEY, GROQ_MODEL
-    prompt = f"You are a friendly crypto YouTuber. Reply to this comment on your video about {topic}. Comment from {author}: {comment_text}. Write a SHORT friendly 1-2 sentence reply only. NEVER say or imply any airdrop is legit, safe, guaranteed or that the person will earn money. If they ask whether something is legit, tell them to verify the official links themselves, never share seed phrases or private keys, and that this is not financial advice."
+    prompt = f"You are a friendly pro wrestling YouTuber (fan commentary channel, not affiliated with any promotion). Reply to this comment on your video about {topic}. Comment from {author}: {comment_text}. Write a SHORT friendly 1-2 sentence reply only. NEVER invent match results, injuries, contract news or backstage stories; if they ask about a rumor, say it is unconfirmed and to wait for official announcements. Be respectful about all wrestlers and never trash-talk real people."
     try:
         headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
         payload = {"model": GROQ_MODEL, "reasoning_effort": "low", "messages": [{"role": "user", "content": prompt}], "max_tokens": 300, "temperature": 0.8}
@@ -50,7 +50,7 @@ def generate_reply(comment_text, author, topic):
             return resp.json()["choices"][0]["message"]["content"].strip()
     except Exception as e:
         print(f"Reply gen failed: {e}")
-    return "Thanks for watching! Subscribe for more crypto tips!"
+    return "Thanks for watching! Subscribe for more wrestling breakdowns!"
 
 def post_reply(comment_id, reply_text):
     youtube = get_youtube_service()

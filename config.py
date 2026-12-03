@@ -12,9 +12,9 @@ PEXELS_API_KEY        = os.getenv("PEXELS_API_KEY", "YOUR_PEXELS_API_KEY")   # p
 YOUTUBE_CLIENT_SECRET = os.getenv("YOUTUBE_CLIENT_SECRET", "client_secret.json")
 
 # ── Channel Settings ─────────────────────────────────────────
-CHANNEL_TOPIC         = os.getenv("CHANNEL_TOPIC", "QA Testing and AI Tools Tips")
+CHANNEL_TOPIC         = os.getenv("CHANNEL_TOPIC", "Pro Wrestling History and Breakdowns (WWE, AEW, classic WWF)")
 VIDEO_LANGUAGE        = os.getenv("VIDEO_LANGUAGE", "en")
-VIDEO_CATEGORY_ID     = os.getenv("VIDEO_CATEGORY_ID", "28")
+VIDEO_CATEGORY_ID     = os.getenv("VIDEO_CATEGORY_ID", "17")  # 17 = Sports
 VIDEO_PRIVACY         = os.getenv("VIDEO_PRIVACY", "public")
 
 # ── Voice (Edge TTS FREE) ────────────────────────────────────

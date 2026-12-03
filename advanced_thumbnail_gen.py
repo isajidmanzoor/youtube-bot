@@ -10,7 +10,6 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 
 THUMB_W = 1280
 THUMB_H = 720
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
 
 # Professional color palettes used by top YouTubers
 PALETTES = [
@@ -29,9 +28,9 @@ PALETTES = [
 ]
 
 BADGE_TEXTS = [
-    "GUIDE", "STEP BY STEP", "BEGINNER", "AVOID THIS",
-    "WATCH FIRST", "EXPLAINED", "CHECKLIST", "SAFETY",
-    "NEW", "HOW TO", "WARNING", "TUTORIAL",
+    "RANKED", "FULL STORY", "EXPLAINED", "HISTORY",
+    "WATCH FIRST", "BREAKDOWN", "TOP MOMENTS", "CLASSIC",
+    "NEW", "HOW IT WORKS", "SHOCKING", "NEW FAN GUIDE",
 ]
 
 LAYOUTS = [
@@ -154,25 +153,25 @@ REACTION_QUERIES = [
 
 # Glamorous fashion-model look (party dress, bold makeup, red carpet) - tried first
 GLAM_REACTION_QUERIES = [
-    "glamorous woman shocked", "fashion model shocked face", "beautiful woman surprised red lipstick",
-    "glamorous woman evening dress surprised", "woman bold makeup surprised", "fashion model wow expression",
-    "beauty model surprised face", "elegant woman red dress surprised", "luxury fashion woman shocked",
-    "model sunglasses shocked", "party dress woman surprised", "glamour portrait woman mouth open",
-    "beautiful woman shocked looking at phone", "fashion model amazed", "woman red carpet surprised",
-    "stylish woman leather jacket shocked", "beautiful young woman gasping", "glamorous woman hands on cheeks",
-    "fashion model surprised studio", "handsome man suit shocked", "male model surprised face",
+    "man shocked face closeup", "shocked man mouth open", "excited sports fan shouting",
+    "man screaming excited", "surprised man hands on head", "fan cheering excited face",
+    "muscular man intense face", "athlete screaming victory", "boxer intense stare",
+    "man wow expression", "shocked young man glasses", "angry man shouting portrait",
+    "excited crowd fan face", "man disbelief expression", "sports fan reaction shocked",
+    "man gasping surprised", "intense fighter face paint", "young man amazed face",
+    "shocked woman sports fan", "excited woman cheering", "surprised woman mouth open",
 ]
 
-# Modern, stylish, well-dressed people (fashion / lifestyle look)
+# Hyped fans and intense athletes (sports reaction look)
 STYLISH_REACTION_QUERIES = [
-    "stylish woman surprised", "fashionable woman shocked", "trendy young woman surprised",
-    "elegant woman shocked face", "stylish woman sunglasses surprised", "fashion model surprised expression",
-    "glamorous woman surprised", "chic woman shocked looking at phone", "stylish girl amazed",
-    "modern fashionable woman wow", "trendy woman city surprised", "stylish woman blazer shocked",
-    "fashionable young woman excited", "elegant businesswoman surprised", "stylish woman hands on face",
-    "fashion influencer surprised", "stylish man surprised", "fashionable man shocked",
-    "trendy young man amazed", "stylish man suit surprised", "well dressed woman shocked",
-    "luxury lifestyle woman surprised", "stylish woman excited phone", "trendy girl mouth open",
+    "excited man pointing", "shocked man pointing finger", "young man surprised excited",
+    "sports fan celebrating", "man celebrating victory fist", "excited gamer reaction",
+    "man intense eyes closeup", "serious muscular man portrait", "boxer portrait intense",
+    "man flexing shouting", "gym athlete screaming", "fan jersey cheering",
+    "man surprised looking camera", "excited friends watching game", "man jaw drop",
+    "woman shocked excited face", "woman cheering fist up", "young woman surprised wow",
+    "excited woman pointing", "woman sports jersey cheering", "woman amazed expression",
+    "man headphones shocked", "man hands on cheeks shocked", "dramatic man portrait dark",
 ]
 
 
@@ -340,7 +339,7 @@ def _draw_coin(draw, cx, cy, r, palette, symbol="$"):
 
 
 def _draw_wallet(draw, x, y, w, h, palette):
-    """Draw a simple stylized crypto wallet icon."""
+    """Draw a simple stylized wallet icon (legacy, unused)."""
     # Wallet body
     draw.rounded_rectangle([x, y, x + w, y + h], radius=14, fill=palette["secondary"])
     draw.rounded_rectangle([x + 6, y + 6, x + w - 6, y + h - 6], radius=10, fill=palette["bg"])
@@ -536,7 +535,7 @@ def _draw_profit_chart(img_rgba, x, y, w, h, palette):
 
 
 def _add_crypto_props(img, palette, layout, top=None):
-    """Add REAL stock photo coin(s) and a wallet/cash prop for an authentic, advanced look.
+    """Add REAL stock photo wrestling props (belt, gloves, ring) for an authentic fight look.
     Props sit in one row between `top` and the bottom bar; skipped if there is no room."""
     try:
         row_bottom = THUMB_H - 70 - 15
@@ -545,37 +544,33 @@ def _add_crypto_props(img, palette, layout, top=None):
             return img
         img_rgba = img.convert("RGBA")
 
-        coin_query = random.choice(["gold coins bitcoin", "bitcoin coin macro", "gold coin stack"])
-        wallet_query = random.choice(["leather wallet money", "digital wallet phone", "cash money hand"])
+        belt_query = random.choice(["championship belt gold", "boxing gloves pair", "gold trophy dark"])
+        action_query = random.choice(["wrestlers fighting ring", "boxing match punch", "mma fighters cage", "muscular athlete flexing"])
 
-        coin_photo = _fetch_pexels_photo(coin_query)
-        wallet_photo = _fetch_pexels_photo(wallet_query)
+        belt_photo = _fetch_pexels_photo(belt_query)
+        action_photo = _fetch_pexels_photo(action_query)
 
         # All props confined to the LEFT half so the right side stays clear for the reaction face
-        wallet_size = coin_size = size
-        cx, cy = 30, row_bottom - coin_size
-        if coin_photo:
-            img_rgba = _paste_prop_with_shadow(img_rgba, coin_photo, cx, cy, coin_size, rounded=True)
+        action_size = belt_size = size
+        cx, cy = 30, row_bottom - belt_size
+        if belt_photo:
+            img_rgba = _paste_prop_with_shadow(img_rgba, belt_photo, cx, cy, belt_size, rounded=True)
             ring_overlay = Image.new("RGBA", img_rgba.size, (0, 0, 0, 0))
             rdraw = ImageDraw.Draw(ring_overlay)
             pad = 10
             for w_ in range(5, 2, -1):
-                rdraw.ellipse([cx - pad, cy - pad, cx + coin_size + pad, cy + coin_size + pad],
+                rdraw.ellipse([cx - pad, cy - pad, cx + belt_size + pad, cy + belt_size + pad],
                               outline=(255, 30, 30, 220), width=w_)
             img_rgba = Image.alpha_composite(img_rgba, ring_overlay)
 
-        wx = (cx + coin_size + 30) if coin_photo else 30
-        wy = row_bottom - wallet_size
-        if wallet_photo:
-            img_rgba = _paste_prop_with_shadow(img_rgba, wallet_photo, wx, wy, wallet_size, rounded=False)
+        wx = (cx + belt_size + 30) if belt_photo else 30
+        wy = row_bottom - action_size
+        if action_photo:
+            img_rgba = _paste_prop_with_shadow(img_rgba, action_photo, wx, wy, action_size, rounded=False)
 
-        chart_w, chart_h = 190, size
-        chart_x = (wx + wallet_size + 20) if wallet_photo else wx
-        chart_y = row_bottom - chart_h
-        img_rgba = _draw_profit_chart(img_rgba, chart_x, chart_y, chart_w, chart_h, palette)
         return img_rgba.convert("RGB")
     except Exception as e:
-        print(f"Crypto props add failed: {e}")
+        print(f"Wrestling props add failed: {e}")
         return img
 
 
@@ -698,14 +693,14 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
     try:
         # ── Background: the video's own frame, else a stock photo ──
         bg_queries = [
-            "crypto trading dark background", "stock market neon city",
-            "financial technology abstract", "digital money glow",
-            "cryptocurrency network dark", "business success dramatic",
-            "bitcoin blockchain neon", "trading screen candlestick chart",
-            "futuristic city night lights", "abstract digital grid dark",
-            "gold coins dark background", "server room blue light",
-            "glowing data network", "city skyline night finance",
-            "dark abstract particles", "neon circuit board",
+            "wrestling ring dark arena", "boxing ring spotlight dark",
+            "arena crowd lights night", "stadium floodlights dramatic",
+            "mma cage dark lighting", "boxing gloves dark background",
+            "wrestlers fighting action", "muscular athlete dramatic light",
+            "smoke stage red light", "spotlight dark stage",
+            "championship belt dark", "fighter silhouette gym",
+            "arena entrance tunnel lights", "crowd cheering concert night",
+            "dark abstract particles", "red neon smoke dark",
         ]
         style_query = pick_fresh("thumb_bg_query", bg_queries)
         from_frame = bool(bg_image and os.path.exists(bg_image))
@@ -750,7 +745,7 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
 
         # ── Channel watermark ──
         wm_font = _get_font(22)
-        _draw_text_with_outline(draw, (THUMB_W - 330, 34), "CRYPTO AIRDROP DAILY", wm_font, (255, 255, 255), (0, 0, 0), 2)
+        _draw_text_with_outline(draw, (THUMB_W - 330, 34), "WRESTLING BREAKDOWNS", wm_font, (255, 255, 255), (0, 0, 0), 2)
 
         # ── MAIN TEXT: auto-sized so every word fits, one word highlighted ──
         text = " ".join(str(title).upper().split())
@@ -774,7 +769,7 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
                 word_i += 1
         text_bottom = start_y + total_h
 
-        # ── Crypto props (coins + wallet) in the strip under the text ──
+        # ── Wrestling props (belt + action shot) in the strip under the text ──
         img = _add_crypto_props(img, palette, layout, top=text_bottom + 15)
         draw = ImageDraw.Draw(img)
 

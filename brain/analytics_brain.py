@@ -10,24 +10,23 @@ import requests
 from datetime import datetime
 
 BRAIN_FILE = os.path.expanduser("~/youtube_bot_data/brain_data.json")
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
 
 # Base topics — rotated smartly
 ALL_TOPICS = [
-    "Crypto Airdrops for Beginners - Complete Step by Step Guide",
-    "How Much Can You Realistically Earn from Crypto Airdrops",
-    "How to Use MetaMask Safely for Crypto Airdrops",
-    "Trust Wallet Airdrop Tutorial - Step by Step",
-    "What is a Crypto Airdrop and How Does It Actually Work",
-    "Layer 2 Airdrops Explained - How Eligibility Works",
-    "Real vs Fake Crypto Airdrops - How to Tell the Difference",
-    "Ethereum Airdrop Guide - How Qualification Usually Works",
-    "DeFi Airdrop Guide for Beginners",
-    "Solana Airdrops Explained - Phantom Wallet Walkthrough",
-    "How to Track Your Airdrop Activity in One Place",
-    "The Hidden Costs of Airdrop Farming - Gas, Time and Risk",
-    "Airdrop Scams That Drain Wallets - And How to Avoid Them",
-    "How to Cash Out Airdrop Tokens Safely",
+    "Pro Wrestling for New Fans - How the Business Actually Works",
+    "The Greatest WrestleMania Moments of All Time",
+    "How Wrestlers Train and Protect Each Other in the Ring",
+    "The Monday Night Wars - Wrestling's Greatest Rivalry",
+    "What Kayfabe Means and Why It Still Matters",
+    "The Most Shocking Heel Turns in Wrestling History",
+    "Royal Rumble - The Rules, Records and Legendary Performances",
+    "The Attitude Era Explained - Wrestling's Wildest Years",
+    "How AEW Changed the Wrestling Industry",
+    "The Psychology of a Great Wrestling Match",
+    "The Greatest Promos Ever Cut in Wrestling",
+    "Steel Cage, Hell in a Cell and Ladder Matches - A History",
+    "Famous Botches and the Recoveries That Saved the Match",
+    "The Evolution of Women's Wrestling",
 ]
 
 PALETTES = ["fire","ice","matrix","purple","gold","danger","cyber","royal","toxic","blood","ocean","sunset"]

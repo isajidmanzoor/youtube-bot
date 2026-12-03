@@ -12,7 +12,6 @@ from moviepy.editor import (
 )
 from config import VIDEO_WIDTH, VIDEO_HEIGHT, FPS, VIDEOS_DIR
 
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
 
 
 def _resize_fill(clip, w, h):
@@ -227,12 +226,12 @@ def build_advanced_video(
 
         # 2. Scene labels at key moments
         scene_labels = _scene_labels_from_plan(scenes, total_dur, timeline) or [
-            (total_dur * 0.12, 3.5, "WHAT ARE CRYPTO AIRDROPS?", "yellow"),
-            (total_dur * 0.28, 3.5, "STEP BY STEP GUIDE", "white"),
-            (total_dur * 0.45, 3.5, "PRO TIPS", "cyan"),
-            (total_dur * 0.62, 3.5, "AVOID THESE MISTAKES", "red"),
+            (total_dur * 0.12, 3.5, "INSIDE THE RING", "yellow"),
+            (total_dur * 0.28, 3.5, "THE FULL STORY", "white"),
+            (total_dur * 0.45, 3.5, "MATCH PSYCHOLOGY", "cyan"),
+            (total_dur * 0.62, 3.5, "THE MOMENT EVERYTHING CHANGED", "red"),
             (total_dur * 0.78, 3.5, "REALITY CHECK", "lime"),
-            (total_dur * 0.90, 3.5, "LINK IN DESCRIPTION", "yellow"),
+            (total_dur * 0.90, 3.5, "COMMENT YOUR TAKE", "yellow"),
         ]
 
         for start_t, dur, text, color in scene_labels:
@@ -242,14 +241,14 @@ def build_advanced_video(
                     layers.append(overlay)
 
         # 3. Persistent watermark
-        wm = _try_text("Link in Description", 28, "white", total_dur, (30, 30), 0)
+        wm = _try_text("Fan Commentary", 28, "white", total_dur, (30, 30), 0)
         if wm:
             layers.append(wm)
 
-        # 4. Affiliate link (last 35 seconds)
+        # 4. Disclaimer (last 35 seconds)
         link_start = max(0, total_dur - 35)
         link = _try_text(
-            AFFILIATE_LINK,
+            "Trained professionals - never try this at home",
             32, "yellow", min(35, total_dur),
             ("center", VIDEO_HEIGHT - 65),
             link_start
@@ -260,7 +259,7 @@ def build_advanced_video(
         # 5. Subscribe CTA (last 12 seconds)
         sub_start = max(0, total_dur - 12)
         sub = _try_text(
-            "LIKE & SUBSCRIBE for daily crypto guides!",
+            "LIKE & SUBSCRIBE for wrestling breakdowns!",
             34, "white", min(12, total_dur),
             ("center", VIDEO_HEIGHT - 115),
             sub_start

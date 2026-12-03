@@ -1,15 +1,20 @@
 import requests
 import re
 
-def get_latest_crypto_news(limit=3):
-    """Fetch latest crypto news headlines from CoinDesk RSS (free, no API key needed)."""
+def get_latest_wrestling_news(limit=3):
+    """Fetch latest pro wrestling headlines from Google News RSS (free, no API key needed)."""
     try:
-        resp = requests.get("https://www.coindesk.com/arc/outboundfeeds/rss/", timeout=10)
+        resp = requests.get(
+            "https://news.google.com/rss/search?q=WWE%20OR%20AEW%20wrestling&hl=en-US&gl=US&ceid=US:en",
+            timeout=10,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
         resp.raise_for_status()
         content = resp.text
 
-        titles = re.findall(r"<title><!\[CDATA\[(.*?)\]\]></title>", content)
-        titles = [t for t in titles if t.strip() and "CoinDesk" not in t][:limit]
+        titles = re.findall(r"<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</title>", content)
+        # First <title> is the feed's own name; drop it and anything non-headline
+        titles = [t.strip() for t in titles[1:] if t.strip() and "Google News" not in t][:limit]
 
         if titles:
             return titles

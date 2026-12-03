@@ -12,7 +12,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from brain.trend_engine import get_random_elements, AFFILIATE_LINK
+from brain.trend_engine import get_random_elements
 from brain.uniqueness import seen, uniqueness_report, FORMATS, format_details
 
 try:
@@ -22,7 +22,7 @@ except ImportError:
     GROQ_MODEL = "openai/gpt-oss-120b"
 
 
-DISCLOSURE = "(Affiliate link - I may earn a commission at no extra cost to you.)"
+DISCLAIMER = "Fan commentary channel. Not affiliated with WWE, AEW or any wrestling promotion."
 MAX_ATTEMPTS = 3
 
 
@@ -34,14 +34,14 @@ def generate_advanced_script(topic: str = None, intelligence: dict | None = None
 
     intelligence_prompt = _format_intelligence_for_prompt(intelligence) if intelligence else ""
 
-    # Add latest crypto news for current, relevant content
+    # Add latest wrestling news for current, relevant content
     news_prompt = ""
     try:
-        from news_fetcher import get_latest_crypto_news
-        news = get_latest_crypto_news(limit=3)
+        from news_fetcher import get_latest_wrestling_news
+        news = get_latest_wrestling_news(limit=3)
         if news:
             news_list = "\n".join(f"- {n}" for n in news)
-            news_prompt = f"\n\nIMPORTANT: Reference at least one of these real recent crypto news events naturally in your script (as context that the space is active right now):\n{news_list}\n"
+            news_prompt = f"\n\nIMPORTANT: You may reference one of these real recent wrestling headlines naturally in your script (as context that the wrestling world is active right now). Present them as reported news, never add details that are not in the headline:\n{news_list}\n"
     except Exception:
         pass
 
@@ -75,7 +75,7 @@ def _build_prompt(e, video_format, intelligence_prompt, news_prompt, feedback):
     past_thumbs = ", ".join(seen("thumbnail_text")[-20:]) or "none yet"
     sections = "\n".join(f"{i}. {s}" for i, s in enumerate(video_format["sections"], 1))
 
-    return f"""You are an elite YouTube scriptwriter for an honest crypto education channel.
+    return f"""You are an elite YouTube scriptwriter for an honest pro wrestling fan channel (WWE, AEW, classic WWF, wrestling history and match breakdowns).
 Create a DETAILED 5-minute video script (750-850 words) about: "{e['topic']}"
 
 Use this EXACT title: "{e['title']}"
@@ -84,19 +84,20 @@ VIDEO FORMAT: {video_format['name']}
 {video_format['structure']}
 Sections, in order:
 {sections}
-Where it fits, use {e['platform']} and {e['wallet']} as the concrete example.
+Where it fits, use {e['promotion']} and {e['show']} as the concrete example.
 
 CURIOSITY ENGINE (this is what keeps people watching):
 - Sentence 1 IS the hook: a precise, surprising question or contrast about the topic. No greeting, no "welcome back", no channel intro.
 - Within the first 15 seconds, promise what the viewer will know by the end (the open loop).
-- Every 45-60 seconds, close one small loop and open the next one ("but that is not the part that catches most people...").
+- Every 45-60 seconds, close one small loop and open the next one ("but that is not the part that shocked the locker room...").
 - Tease the strongest point early and reveal it late, right before the call to action.
 - Every question you open MUST be answered inside this video. Never tease something the video does not deliver.
 - Use concrete details, not vague hype. Short sentences. Talk to "you".
+- Write like a passionate fan who respects the business: the drama, the athleticism, the storytelling.
 - Section hook you may adapt: "{e['section_hook']}"
 - Intro style reference (do NOT copy it): "{e['intro']}"
 - Outro style reference (do NOT copy it): "{e['outro']}"
-- The final lines must say the link in the description is an affiliate link and that you may earn a commission, then invite a comment.
+- The final lines invite the viewer to comment their take and subscribe.
 
 NEVER REPEAT THE CHANNEL'S PAST VIDEOS:
 Opening lines already used (do not reuse their wording or structure):
@@ -106,10 +107,12 @@ Curiosity questions already used:
 Thumbnail texts already used: {past_thumbs}
 
 HONESTY RULES (YouTube removes or buries channels that break these):
-- The narrator is a guide, not a success story. NEVER claim personal earnings, withdrawals, screenshots, receipts, or "I made $X".
-- Never promise profits, "free money", "no investment needed", or guaranteed results. Mention gas fees and time cost.
-- Do not invent specific project names, dates, or reward amounts that are not in the news context.
-- Warn viewers to verify official links, never share seed phrases, and avoid airdrops that ask for upfront payments.
+- Wrestlers are real people. NEVER invent match results, injuries, contract news, firings, returns or backstage stories.
+- Rumors must be labeled as rumors ("according to reports", "fans speculate"); never present speculation as confirmed fact.
+- Widely known wrestling history (famous matches, famous moments, eras, match types, how the business works) is fine to explain.
+- No hate, mockery of real injuries, or medical speculation about any wrestler.
+- It is fine to acknowledge wrestling is scripted entertainment while respecting that the athleticism and risks are real.
+- This is a fan commentary channel, not affiliated with any promotion; never speak as if you represent WWE or AEW.
 {intelligence_prompt}{news_prompt}{feedback}
 
 Return ONLY this exact JSON format:
@@ -117,22 +120,23 @@ Return ONLY this exact JSON format:
   "title": "{e['title']}",
   "curiosity_question": "the one question the hook opens and the ending answers",
   "payoff": "one sentence: the answer revealed at the end",
-  "thumbnail_text": "2-4 punchy words, different from the title, no dollar amounts",
+  "thumbnail_text": "2-4 punchy words, different from the title",
   "script": "FULL SCRIPT HERE - 750-850 words",
   "scenes": [
     {{"time": "0:00", "scene": "section name", "says": "the first 6-10 words of the script where this scene starts, copied exactly", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}
   ],
   "description_intro": "2 sentences; the first one contains the main phrase people search for this topic (it is shown in search results), both honest and specific to this video",
-  "tags": ["12 tags: the exact search phrases a viewer would type for this video, from specific (project, wallet, task) to broad (crypto airdrop)"],
+  "tags": ["12 tags: the exact search phrases a viewer would type for this video, from specific (show, era, match type) to broad (pro wrestling)"],
   "search_query": "2-4 word stock footage search for the main visual",
   "comment_question": "one specific question to ask viewers in the comments"
 }}
 Give 8-10 scenes: one or two per section, in order, with times spread across 0:00-5:00.
 SCENES MUST MATCH THE VOICE: each "says" is copied word for word from the script, in script order,
-and each "visual" is a concrete thing a camera can film at that moment (e.g. "hardware wallet closeup",
-"person reading phone warning", "calendar marking date"), never an abstract idea, and never the same visual twice.
-When a scene shows a person, make them modern, stylish and well dressed, glamorous fashion-model look, mostly women
-(e.g. "glamorous woman checking phone", "fashion model laptop cafe", "elegant woman red dress luxury car")."""
+and each "visual" is a concrete thing a camera can film at that moment, never an abstract idea,
+and never the same visual twice. Favor REAL fight and wrestling footage searches so the video
+feels like a genuine fight breakdown (e.g. "wrestlers grappling ring", "boxer heavy bag training",
+"mma fighters cage", "muscular athlete gym", "referee boxing ring", "arena crowd cheering",
+"wrestling ring ropes closeup", "athlete taped fists", "coach cornerman talking", "stadium lights night")."""
 
 
 def _call_model(prompt: str, temperature: float = 0.92):
@@ -171,7 +175,7 @@ def _call_model(prompt: str, temperature: float = 0.92):
 
 
 def _finalize(data, e, video_format, intelligence):
-    """Fill metadata (link + disclosure always present) and run the uniqueness check."""
+    """Fill metadata (disclaimer always present) and run the uniqueness check."""
     data["title"] = e["title"]
     data["topic"] = e["topic"]
     data["format"] = video_format
@@ -180,9 +184,11 @@ def _finalize(data, e, video_format, intelligence):
         data["intelligence"] = _compact_intelligence(intelligence)
 
     script = data.get("script", "").strip()
-    if "affiliate" not in script[-600:].lower():
-        script += (" The link in the description is an affiliate link, so I may earn a commission"
-                   " at no extra cost to you. Tell me in the comments what you want explained next.")
+    low = script.lower()
+    if not any(t in low for t in ["never", "risk", "respect", "scripted", "trained", "careful"]):
+        script += " And remember, these are trained professionals taking real risks - never try these moves at home."
+    if "comment" not in script[-500:].lower():
+        script += " Drop your take in the comments, and subscribe so you do not miss the next breakdown."
     data["script"] = script
 
     scenes = [s for s in data.get("scenes", []) if isinstance(s, dict)]
@@ -191,26 +197,26 @@ def _finalize(data, e, video_format, intelligence):
     data["scenes"] = scenes
 
     timestamps = "\n".join(f"{s.get('time', '')} - {s.get('scene', '')}" for s in scenes if s.get("time"))
-    intro = data.get("description_intro") or f"{e['title']} - explained step by step, with the risks."
+    intro = data.get("description_intro") or f"{e['title']} - the full story, broken down."
     data["description"] = (
-        f"{intro}\n\nEducational only, not financial advice; results are not guaranteed.\n\n"
+        f"{intro}\n\n{DISCLAIMER}\n\n"
         + (f"⏱️ TIMESTAMPS\n{timestamps}\n\n" if timestamps else "")
-        + f"🔗 PLATFORM I MENTION:\n👉 {AFFILIATE_LINK}\n{DISCLOSURE}\n\n"
-        "🛡️ SAFETY\n• Verify official links first\n• Never share your seed phrase\n• Never pay to receive an airdrop\n\n"
-        "🔔 Subscribe for practical crypto guides!\n\n"
-        f"#CryptoAirdrop #CryptoEducation #CryptoSafety #{e['platform']} #{e['wallet'].replace(' ', '')} #Web3"
+        + "🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n\n"
+        "⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n"
+        "🔔 Subscribe for wrestling breakdowns all week!\n\n"
+        f"#WWE #AEW #Wrestling #ProWrestling #{e['promotion'].replace(' ', '')} #{e['show'].replace(' ', '')}"
     )
 
     question = data.get("comment_question") or f"What part of {e['topic'].lower()} should I cover next?"
-    data["comment"] = (f"{question} 👇\n\n🔗 Platform from the video (affiliate): {AFFILIATE_LINK}\n"
-                       "🛡️ Verify official links, never share your seed phrase, never pay upfront.")
+    data["comment"] = (f"{question} 👇\n\n🤼 {DISCLAIMER}\n"
+                       "🔔 Subscribe for more honest wrestling breakdowns!")
 
     tags = [str(t) for t in data.get("tags", []) if t]
-    for t in ["crypto airdrop", "crypto for beginners", "crypto safety", e["topic"].lower()[:30], f"{e['platform'].lower()} airdrop"]:
+    for t in ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]:
         if t not in tags:
             tags.append(t)
     data["tags"] = tags[:15]
-    data["search_query"] = data.get("search_query") or f"{e['platform'].lower()} crypto blockchain"
+    data["search_query"] = data.get("search_query") or "wrestling ring fight"
 
     data["uniqueness"] = uniqueness_report(data)
     word_count = len(script.split())
@@ -261,48 +267,42 @@ def _compact_intelligence(intelligence: dict) -> dict:
 
 
 def _fallback(e, video_format: dict | None = None, intelligence: dict | None = None):
-    question = f"What actually decides whether {e['topic'].lower()} works out for you, or costs you money?"
-    script = f"""{question} Stay with me, because the answer is not the one most people expect, and I will give it to you before the end.
+    question = f"What actually decides whether {e['topic'].lower()} becomes legendary, or gets forgotten?"
+    script = f"""{question} Stay with me, because the answer is not the one most fans expect, and I will give it to you before the end.
 
 {e['intro']}
 
-Today we are diving deep into {e['topic']}. I will keep it practical, and I will be honest about the risks too.
+Today we are diving deep into {e['topic']}. I will keep it honest, and I will give the wrestlers the respect they deserve.
 
-First let me explain what crypto airdrops actually are. An airdrop is when a cryptocurrency project distributes tokens to users, usually to reward early activity and grow its community. Some airdrops have been worth a lot, many are worth very little, and some are outright scams. Knowing the difference is the whole game.
+First, let me set the stage. Professional wrestling is scripted entertainment, but calling it fake misses the whole point. The outcomes are planned, yet the bodies flying through the air are real, the steel steps are real, and the twenty foot falls are real. Wrestlers are stunt performers, actors and elite athletes at the same time, often working three hundred days a year.
 
 {e['section_hook']}
 
-Now let me show you how to approach airdrops on {e['platform']} using {e['wallet']}. The first thing you need to do is download {e['wallet']} from the official website or app store only. Create a separate wallet just for airdrops, so your main savings are never exposed. Write your seed phrase on paper and never type it into any website.
+Think about what happens inside a single match in {e['promotion']}. Two performers are telling a story in real time, in one take, in front of thousands of live fans. They are protecting each other on every move while making it look like they are trying to tear each other apart. One mistimed step and someone can get seriously hurt. That trust between opponents is the most underrated skill in all of sports entertainment.
 
-Step one is to find legitimate airdrops. Use well known airdrop tracking websites and the official social accounts of projects. Always look for projects with real websites, active social media, and clear whitepapers. Never trust airdrops that ask you to send crypto first.
+Now look at how the crowd changes everything. The same match in a silent arena and in a red hot arena feels like two different matches. Great wrestlers listen to the crowd and change the match on the fly. They slow down when fans need to breathe, and they explode exactly when the building is ready to erupt. That is why live shows like {e['show']} can swing so wildly from week to week.
 
-Step two is to connect your {e['wallet']} wallet to the airdrop platform. This is safe as long as you are on the official website. You just click connect wallet and approve the connection.
+Here is the part most people never think about. Behind every big moment there are weeks of planning. Storylines are pitched, rewritten and sometimes thrown out an hour before the show. Injuries change plans overnight. A performer who connects with the crowd can be pushed to the main event, while a cold storyline quietly disappears. Wrestling is live television with no second takes.
 
-Step three is to actually use the product. Most modern airdrops reward real activity like swapping, bridging, or providing liquidity over time, not just following on social media. Keep in mind that every transaction costs gas fees.
+And this is where the business side gets interesting. Promotions compete for talent, for TV deals and for your attention. Eras rise and fall. What never changes is the simple formula: a hero you believe in, a villain you love to hate, and a payoff that feels earned. When those three click, wrestling produces moments that fans remember for the rest of their lives.
 
-The pro tip that most people miss is consistency over volume. Using a few solid projects regularly over several months usually beats spamming dozens of random ones in one day.
+Here is the reality check. Not every match is a classic, not every storyline lands, and wrestlers pay a real physical price for our entertainment. Respecting that is part of being a real fan. Never try these moves at home, ever. These are trained professionals working in a controlled environment, and even they get hurt.
 
-Another strategy some people discuss is using multiple wallets, but you need to be careful. Some projects ban duplicate accounts, so always read the official rules first. The smarter approach is to track many legitimate projects, stay early, and keep your wallet security clean.
-
-Now let me talk about avoiding scams. If an airdrop asks you to send crypto to receive crypto, treat it as a scam. Legitimate airdrops should not ask for your seed phrase, private key, or upfront payment. Also be careful of fake websites that look like real projects. Always double check the URL before connecting your wallet.
-
-Here is the reality check. Airdrops are not guaranteed income. You spend time and gas fees, eligibility rules change, and token prices move. Treat it as learning about crypto, and only spend what you can afford to lose. After claiming, revoke token approvals you no longer need.
-
-So, back to the question from the start. What decides the outcome is not luck or speed. It is whether you verify every link, keep a separate wallet, and treat your time and gas fees as a real cost.
+So, back to the question from the start. What decides the outcome is not the move set or the championship. It is the story the match tells and whether the crowd believes it. That is the whole secret of professional wrestling.
 
 {e['outro']}"""
 
     # "says" anchors each scene to the narration, so its footage appears when it is spoken
     base_scenes = [
-        {"time": "0:00", "scene": "Hook", "says": question, "visual": "person thinking at laptop", "text_overlay": "VERIFY FIRST"},
-        {"time": "0:30", "scene": "WhyNow", "says": "Today we are diving deep into", "visual": "person reading phone", "text_overlay": "CHECK LINKS"},
-        {"time": "1:00", "scene": "Education", "says": "First let me explain what crypto airdrops actually are", "visual": "crypto coins closeup", "text_overlay": "HOW IT WORKS"},
-        {"time": "1:45", "scene": "Tutorial", "says": "Now let me show you how to approach airdrops", "visual": "smartphone wallet app", "text_overlay": "STEP 1"},
-        {"time": "2:30", "scene": "Tutorial2", "says": "Step two is to connect your", "visual": "hands typing laptop", "text_overlay": "STEP 2"},
-        {"time": "3:00", "scene": "ProTips", "says": "The pro tip that most people miss", "visual": "calendar planning notes", "text_overlay": "PRO TIP"},
-        {"time": "3:45", "scene": "Mistakes", "says": "Now let me talk about avoiding scams", "visual": "warning sign screen", "text_overlay": "AVOID SCAMS"},
-        {"time": "4:15", "scene": "RealityCheck", "says": "Here is the reality check", "visual": "person counting receipts", "text_overlay": "REALITY CHECK"},
-        {"time": "4:45", "scene": "CTA", "says": "So, back to the question from the start", "visual": "person nodding at camera", "text_overlay": "LINK IN DESCRIPTION"},
+        {"time": "0:00", "scene": "Hook", "says": question, "visual": "wrestling ring spotlight", "text_overlay": "THE REAL STORY"},
+        {"time": "0:30", "scene": "WhyNow", "says": "Today we are diving deep into", "visual": "arena crowd cheering", "text_overlay": "FULL BREAKDOWN"},
+        {"time": "1:00", "scene": "Education", "says": "First, let me set the stage", "visual": "wrestlers grappling ring", "text_overlay": "REAL ATHLETES"},
+        {"time": "1:45", "scene": "InsideTheMatch", "says": "Think about what happens inside a single match", "visual": "boxer training heavy bag", "text_overlay": "INSIDE THE RING"},
+        {"time": "2:30", "scene": "TheCrowd", "says": "Now look at how the crowd changes everything", "visual": "stadium lights crowd night", "text_overlay": "THE CROWD"},
+        {"time": "3:00", "scene": "BehindTheScenes", "says": "Here is the part most people never think about", "visual": "backstage corridor arena", "text_overlay": "BEHIND THE SCENES"},
+        {"time": "3:45", "scene": "TheBusiness", "says": "And this is where the business side gets interesting", "visual": "muscular athlete gym training", "text_overlay": "THE BUSINESS"},
+        {"time": "4:15", "scene": "RealityCheck", "says": "Here is the reality check", "visual": "athlete taped fists closeup", "text_overlay": "RESPECT THE RISK"},
+        {"time": "4:45", "scene": "CTA", "says": "So, back to the question from the start", "visual": "referee boxing ring", "text_overlay": "COMMENT YOUR TAKE"},
     ]
     # Format sections replace the generic hook/why-now/basics/tips/reality labels,
     # keeping 9 scenes (the quality gate counts scenes)
@@ -317,10 +317,10 @@ So, back to the question from the start. What decides the outcome is not luck or
         "thumbnail_text": f"{(video_format or {}).get('name', 'The real answer').split(' (')[0]}",
         "script": script,
         "scenes": scenes,
-        "description": f"Learn {e['topic']} safely. Educational only, not financial advice; results are not guaranteed.\n\n🔗 Platform I mention:\nhttps://i.mec.me/?c=pt6wsw2v\n(Affiliate link - I may earn a commission at no extra cost to you.)\n\n🛡️ Verify official links, never share your seed phrase, never pay to receive an airdrop.\n\n#CryptoAirdrop #CryptoEducation #CryptoSafety",
-        "tags": ["crypto airdrop", "airdrop guide", "crypto for beginners", "crypto safety", e["topic"].lower()[:30]],
-        "search_query": f"{e['platform'].lower()} crypto blockchain",
-        "comment": f"What should I cover next? 👇\n\n🔗 Platform from the video (affiliate): https://i.mec.me/?c=pt6wsw2v\n🛡️ Verify official links and never share your seed phrase.",
+        "description": f"{e['topic']} - broken down honestly.\n\n{DISCLAIMER}\n\n⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n#WWE #AEW #Wrestling #ProWrestling",
+        "tags": ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30]],
+        "search_query": "wrestling ring fight",
+        "comment": f"Which match or moment should I break down next? 👇\n\n🤼 {DISCLAIMER}\n🔔 Subscribe for more honest wrestling breakdowns!",
         "topic": e["topic"],
         "elements": e,
         "intelligence": _compact_intelligence(intelligence) if intelligence else None,

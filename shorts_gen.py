@@ -2,7 +2,7 @@ import os, random
 from moviepy.editor import VideoFileClip, AudioFileClip, ColorClip, CompositeVideoClip, TextClip, concatenate_videoclips
 
 SHORTS_W, SHORTS_H = 1080, 1920
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
+CHANNEL_DISCLAIMER = "Fan commentary channel. Not affiliated with WWE, AEW or any wrestling promotion."
 
 def _try_text(text, size, color, duration, pos):
     try:
@@ -41,10 +41,10 @@ def create_short(clip_paths, audio_path, title, filename, output_dir="output/sho
         audio = audio.subclip(0, audio_dur)
         layers = [bg]
         for txt, color, ypos in [
-            ((hook or "CRYPTO AIRDROP GUIDE").upper()[:40], "yellow", 80),
+            ((hook or "WRESTLING BREAKDOWN").upper()[:40], "yellow", 80),
             (title[:55]+"..." if len(title)>55 else title, "white", SHORTS_H//2-100),
-            (random.choice(["👇 Link in Description","Full guide on the channel","Watch the full video"]), "lime", SHORTS_H//2+150),
-            ("NEVER SHARE YOUR SEED PHRASE", "white", SHORTS_H-200),
+            (random.choice(["Full breakdown on the channel","Watch the full video","Comment your take 👇"]), "lime", SHORTS_H//2+150),
+            ("NEVER TRY THIS AT HOME", "white", SHORTS_H-200),
         ]:
             c = _try_text(txt, 50, color, audio_dur, ("center", ypos))
             if c: layers.append(c)
@@ -68,8 +68,8 @@ def upload_short(video_path, title, description, tags, main_video_id=None, hook=
         short_id = upload_video(
             video_path=video_path,
             title=short_title,
-            description=f"{title}\n\n{full}🔗 Platform I mention (affiliate link, I may earn a commission):\n👉 {AFFILIATE_LINK}\n\nEducational only, not financial advice.\n\n#Shorts #CryptoAirdrop #CryptoEducation",
-            tags=tags + ["shorts","youtubeshorts","crypto shorts"],
+            description=f"{title}\n\n{full}{CHANNEL_DISCLAIMER}\n\n⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n#Shorts #WWE #AEW #Wrestling",
+            tags=tags + ["shorts","youtubeshorts","wrestling shorts"],
             privacy="public",
         )
         if short_id: print(f"✅ Short uploaded: https://youtube.com/shorts/{short_id}")

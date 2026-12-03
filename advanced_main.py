@@ -21,7 +21,7 @@ from youtube_uploader import upload_video, add_to_series_playlist
 from logger import logger, log_video
 from config import VIDEOS_DIR, AUDIO_DIR, THUMBS_DIR
 
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
+CHANNEL_DISCLAIMER = "Fan commentary channel. Not affiliated with WWE, AEW or any wrestling promotion."
 
 def make_complete_video():
     result = {"success": False, "title": None, "video_id": None, "short_id": None, "error": None}
@@ -82,31 +82,25 @@ def make_complete_video():
         logger.info("🎬 Step 7/9: Stock Clips...")
         update_studio_dashboard("researching_visuals")
         query_pool = [
-            data.get("search_query", "crypto"),
-            "cryptocurrency wallet", "blockchain technology", "bitcoin trading",
-            "digital finance", "crypto investor", "money technology",
-            "fintech app", "online banking", "stock market trading",
-            "business laptop working", "financial charts graph",
-            "crypto mining rig", "ethereum coin", "digital currency exchange",
-            "trading desk monitors", "smartphone banking app", "crypto chart analysis",
-            "hands typing laptop", "business success money", "cash counting hands",
-            "office team meeting", "startup entrepreneur", "modern office workspace",
-            "data server room", "network technology abstract", "digital wallet phone",
-            "credit card payment", "investment growth chart", "handshake business deal",
-            "coding programmer screen", "crypto coins closeup", "gold coins stack",
-            "financial advisor meeting", "stock exchange floor", "young entrepreneur working",
-            "cryptocurrency mining farm", "digital transformation business", "fintech startup office",
-            "money growth concept", "blockchain network visualization", "crypto trader desk setup",
-            "wallet app interface", "banking technology future",
-            # Modern, stylish people (fashion / lifestyle look)
-            "stylish woman using phone city", "fashionable woman laptop cafe", "stylish young woman working laptop",
-            "trendy woman shopping phone", "elegant woman luxury car", "stylish woman rooftop city",
-            "fashionable man laptop office", "stylish man luxury car", "luxury lifestyle woman",
-            "modern woman coffee phone", "stylish couple city night", "fashion woman walking street",
-            # Glamorous fashion-model look
-            "fashion model city walk", "glamorous woman luxury hotel", "woman red dress city night",
-            "fashion model photoshoot", "glamorous woman sports car", "model sunglasses rooftop",
-            "elegant woman evening dress", "fashion woman luxury shopping", "glamorous woman phone penthouse",
+            data.get("search_query", "wrestling ring fight"),
+            # Real fight / wrestling action (the core look of the channel)
+            "wrestling match ring", "wrestlers grappling", "wrestling training gym",
+            "boxing match ring", "boxers fighting ring", "mma fighters cage",
+            "mma training sparring", "kickboxing fight", "martial arts sparring",
+            "judo throw training", "freestyle wrestling athletes", "wrestling takedown",
+            "boxer heavy bag training", "boxing gloves closeup", "athlete taped fists",
+            "fighter warming up", "boxer sweat face", "intense fight training",
+            "muay thai fighters", "grappling mats training", "fighters faceoff staredown",
+            # Arena / show atmosphere
+            "arena crowd cheering", "stadium lights night", "concert arena spotlights",
+            "crowd fans excited", "arena entrance tunnel", "smoke lights stage",
+            "spotlight dark arena", "fans cheering stadium night",
+            # Athletes / strength
+            "muscular man gym training", "bodybuilder lifting weights", "athlete deadlift gym",
+            "strong man flexing muscles", "athlete running stadium", "crossfit athlete workout",
+            "boxer jumping rope", "athlete pushups gym", "fitness training intense",
+            "coach talking athlete", "referee boxing ring", "victory celebration athlete",
+            "championship belt closeup", "medal winner celebration", "team locker room",
         ]
         # Each scene gets its own footage, searched for what the voice says in it,
         # and enough of it (~1 clip per 10s) that no shot repeats inside the video
@@ -144,7 +138,7 @@ def make_complete_video():
         for item in timeline:
             if len(clips) >= minimum:
                 break
-            q = item["scene"].get("visual") or data.get("search_query") or "technology office"
+            q = item["scene"].get("visual") or data.get("search_query") or "wrestling ring"
             used_queries.append(q)
             exclude = {os.path.basename(c)[7:-4] for c in clips}
             got = fetch_pexels_videos(q, min(5, minimum - len(clips)), clip_dir, exclude_ids=exclude, fallback=None, allow_reuse=True)
@@ -181,9 +175,9 @@ def make_complete_video():
         try:
             from moviepy.editor import VideoFileClip
             from news_ticker import add_news_ticker
-            from news_fetcher import get_latest_crypto_news
+            from news_fetcher import get_latest_wrestling_news
             logger.info("📰 Adding breaking news ticker...")
-            headlines = get_latest_crypto_news(limit=5)
+            headlines = get_latest_wrestling_news(limit=5)
             if headlines:
                 clip = VideoFileClip(video_path)
                 ticker_video = add_news_ticker(clip, headlines)
@@ -215,7 +209,7 @@ def make_complete_video():
             if prev and "▶️ WATCH NEXT" not in data["description"]:
                 last = prev[-1]
                 data["description"] = data["description"].replace(
-                    "🛡️ SAFETY", f"▶️ WATCH NEXT\n{last.get('title', 'Previous video')}\nhttps://youtu.be/{last['video_id']}\n\n🛡️ SAFETY", 1)
+                    "🤼 ABOUT THIS CHANNEL", f"▶️ WATCH NEXT\n{last.get('title', 'Previous video')}\nhttps://youtu.be/{last['video_id']}\n\n🤼 ABOUT THIS CHANNEL", 1)
         except Exception as e:
             logger.info(f"   Watch-next link skipped: {e}")
 
@@ -226,8 +220,8 @@ def make_complete_video():
             _pin_comment(video_id, data.get("comment",""))
             series = (data.get("format") or {}).get("name")
             if series:
-                add_to_series_playlist(video_id, f"Crypto Airdrops: {series.split(' (')[0]}",
-                                       f"{series}. Honest, practical crypto airdrop guides. Educational only, not financial advice.")
+                add_to_series_playlist(video_id, f"Wrestling Breakdowns: {series.split(' (')[0]}",
+                                       f"{series}. Honest pro wrestling breakdowns: history, storylines and match psychology. {CHANNEL_DISCLAIMER}")
             record_video(title, topic, video_id, title[:30], palette)
             record_video_memory(data, extra={
                 "clip_id": [os.path.basename(c)[7:-4] for c in clips if os.path.basename(c).startswith("pexels_")],
@@ -256,7 +250,7 @@ def make_complete_video():
                     for v in brain.get("uploaded_videos", [])[-5:]:
                         vid_id = v.get("video_id")
                         if vid_id:
-                            replied = reply_to_comments(vid_id, v.get("topic", "crypto airdrops"), max_replies=3)
+                            replied = reply_to_comments(vid_id, v.get("topic", "pro wrestling"), max_replies=3)
                             logger.info(f"   Auto-replied to {replied} comments on {vid_id}")
             except Exception as e:
                 logger.info(f"   Auto-reply skipped: {e}")
@@ -294,7 +288,7 @@ def _pin_comment(video_id, comment_text):
         with open("youtube_token.pickle","rb") as f: creds = pickle.load(f)
         if creds.expired and creds.refresh_token: creds.refresh(Request())
         service = build("youtube","v3",credentials=creds)
-        if not comment_text: comment_text = f"What should I cover next? 👇\n\n🔗 Platform from the video (affiliate): {AFFILIATE_LINK}\n🛡️ Verify official links and never share your seed phrase."
+        if not comment_text: comment_text = f"Which match or moment should I break down next? 👇\n\n🤼 {CHANNEL_DISCLAIMER}\n🔔 Subscribe for more honest wrestling breakdowns!"
         service.commentThreads().insert(part="snippet",body={"snippet":{"videoId":video_id,"topLevelComment":{"snippet":{"textOriginal":comment_text}}}}).execute()
         logger.info("✅ Comment pinned")
     except Exception as e: logger.warning(f"⚠️ Comment: {e}")

@@ -1,7 +1,8 @@
 # ============================================================
-#   TREND ENGINE — Auto-detect trending crypto topics
-#   Honest, curiosity-driven titles (no fake earnings claims —
-#   YouTube suppresses "free money" / fake-proof content as spam)
+#   TREND ENGINE — Auto-detect trending pro wrestling topics
+#   Honest, curiosity-driven titles (no invented results or
+#   rumors-as-fact — fan commentary channel, not affiliated
+#   with WWE, AEW or any promotion)
 # ============================================================
 
 import requests
@@ -10,103 +11,101 @@ import random
 import os
 from datetime import datetime
 
-AFFILIATE_LINK = "https://i.mec.me/?c=pt6wsw2v"
-
-# Fallback title templates — curiosity + clear value, no invented income or fake urgency
+# Fallback title templates — curiosity + clear value, no fake news or invented results
 VIRAL_HOOKS = [
-    "Crypto Airdrops Explained in {minutes} Minutes (Beginner Guide)",
-    "I Checked {num} Crypto Airdrops - Here Is What Actually Matters",
-    "{platform} Airdrops: How Eligibility Really Works",
-    "The {num} Airdrop Mistakes That Get Wallets Drained",
-    "How to Spot a Fake {platform} Airdrop in 30 Seconds",
-    "Are Crypto Airdrops Still Worth Your Time? Honest Breakdown",
-    "Airdrop Farming on {platform}: A Realistic Step by Step Guide",
-    "{wallet} Setup for Airdrops - Do This Before You Connect Anything",
-    "Why Most People Never Qualify for Big Airdrops",
-    "Retroactive Airdrops Explained - How Past Projects Picked Winners",
-    "What Nobody Tells You About Crypto Airdrop Taxes and Fees",
-    "{num} Red Flags That Mean an Airdrop Is a Scam",
-    "Testnets to Airdrops: How Early Users Get Noticed",
-    "Airdrop Checklist: {num} Things to Verify Before You Claim",
-    "Wallet Drainer Scams Explained - Protect Your Airdrop Wallet",
-    "How to Track Upcoming Airdrops Without Paying for Tools",
-    "{platform} vs Ethereum Airdrops: Which Is Easier for Beginners?",
-    "Airdrop Points Programs Explained Simply",
-    "Should You Use Multiple Wallets for Airdrops? The Real Risks",
-    "How to Read an Airdrop Announcement (and Catch the Catch)",
+    "Pro Wrestling Explained in {minutes} Minutes (New Fan Guide)",
+    "I Rewatched {num} Classic {promotion} Matches - Here Is What Holds Up",
+    "{promotion} Storylines: How the Big Moments Really Come Together",
+    "The {num} Moves That Changed Wrestling Forever",
+    "How Wrestlers Actually Protect Each Other in the Ring",
+    "Is {promotion} Better Than It Was {num} Years Ago? Honest Breakdown",
+    "The Real Story Behind {show} Main Events",
+    "{num} Wrestling Moments Fans Still Argue About",
+    "Why Some Wrestling Finishes Age Badly - And Some Become Legendary",
+    "Kayfabe Explained: What Wrestling Shows You and What It Hides",
+    "The {num} Greatest {show} Matches Ranked",
+    "How Wrestling Storylines Are Built - The {promotion} Way",
+    "What Nobody Tells You About Life on the Wrestling Road",
+    "{num} Famous Botches - And the Recoveries That Saved the Match",
+    "The Art of the Heel Turn - Wrestling's Hardest Trick",
+    "How {promotion} Builds a Main Event Star",
+    "Wrestling's Most Dangerous Moves - Why You Rarely See Them Now",
+    "From the Territory Days to {promotion}: How Wrestling Changed",
+    "The {num} Best {show} Performances Ranked",
+    "Why Wrestling Crowds Can Make or Break a Show",
 ]
 
 TRENDING_TOPICS = [
-    "Crypto Airdrops Explained for Complete Beginners",
-    "How to Connect MetaMask Safely for Airdrops",
-    "How to Claim Airdrop Tokens on Trust Wallet Step by Step",
-    "How to Avoid Fake Crypto Airdrops and Scams",
-    "How to Spot Wallet Drainer Links Before You Click",
-    "How to Verify if a Crypto Airdrop is Legitimate",
-    "Retroactive vs Points-Based Airdrops Explained",
-    "How Airdrop Eligibility and Snapshots Work",
-    "Best Free Tools to Track Upcoming Crypto Airdrops",
-    "How to Find New Crypto Airdrops Early",
-    "Layer 2 Airdrops Explained Arbitrum Optimism Base",
-    "Solana Airdrops Guide Using Phantom Wallet",
-    "Testnets and How They Lead to Airdrops",
-    "How to Use Galxe and Zealy Quests Safely",
-    "Airdrop Farming Strategy for Beginners With a Small Budget",
-    "Gas Fees and Hidden Costs of Airdrop Farming",
-    "Should You Use Multiple Wallets for Airdrops",
-    "How to Set Up a Separate Burner Wallet for Airdrops",
-    "How to Revoke Token Approvals After Claiming Airdrops",
-    "What Happens After You Claim an Airdrop Selling vs Holding",
-    "How Crypto Airdrops Are Taxed in General",
-    "Lessons From Famous Past Airdrops Uniswap Arbitrum Jupiter",
-    "Why Most Airdrop Farmers Get Little or Nothing",
-    "Telegram and Discord Airdrop Scams Explained",
-    "How to Read a Project Whitepaper Before Farming Its Airdrop",
-    "DeFi Protocols Without Tokens Yet and Why That Matters",
-    "Airdrop Points Programs Explained",
-    "How to Stay Organized When Farming Multiple Airdrops",
-    "How to Claim Airdrops on Mobile Safely",
-    "Crypto Airdrop Security Checklist",
-    "Seed Phrase Safety Everything Beginners Must Know",
-    "How to Use DeBank to Track Your Wallet Activity",
-    "NFT Airdrops Explained and How to Avoid Scam NFTs",
-    "Are Crypto Airdrops Still Worth It This Year",
-    "How to Evaluate if a Crypto Airdrop is Worth Your Time",
+    "The Greatest WrestleMania Main Events Ranked",
+    "How Kayfabe Worked and Why It Broke",
+    "The Monday Night Wars Explained for New Fans",
+    "How Wrestlers Train to Take Bumps Safely",
+    "The Rise of AEW and How It Changed the Industry",
+    "The Attitude Era Explained - Why It Was So Popular",
+    "How a Wrestling Match Is Called in the Ring",
+    "The Most Shocking Heel Turns in Wrestling History",
+    "Royal Rumble Records That May Never Be Broken",
+    "How Championship Belts Are Made and Who Keeps Them",
+    "The Psychology of a Great Wrestling Match",
+    "Tag Team Wrestling - Why It Is an Art of Its Own",
+    "The Greatest Promos in Wrestling History",
+    "How Wrestling Referees Secretly Help Run the Match",
+    "Steel Cage vs Hell in a Cell vs Ladder Matches Compared",
+    "The History of the WrestleMania Streak",
+    "How Wrestlers Protect Each Other During Dangerous Spots",
+    "The Territory System - How Wrestling Worked Before Cable TV",
+    "Why Wrestling Crowds Can Make or Break a Show",
+    "The Greatest Underdog Stories in Wrestling",
+    "How Entrance Music Became a Wrestling Superpower",
+    "The Evolution of Women's Wrestling",
+    "Botches and Recoveries - When Live Matches Go Wrong",
+    "How Weekly Wrestling TV Is Produced Live",
+    "The Hardest Working Champions in Wrestling History",
+    "Why Some Wrestlers Become Legends and Others Never Do",
+    "The Best Wrestling Matches of the Last Decade",
+    "How Wrestling Storylines Are Planned Months in Advance",
+    "The Most Famous Wrestling Families and Dynasties",
+    "Japanese Strong Style vs American Sports Entertainment",
+    "The Art of Selling - Wrestling's Most Underrated Skill",
+    "Famous Wrestling Debuts That Shocked the Crowd",
+    "How Pay Per View Changed Wrestling Forever",
+    "The Greatest Rivalries in Wrestling History",
+    "What Makes a Five Star Wrestling Match",
 ]
 
-WALLETS = ["MetaMask", "Trust Wallet", "Phantom", "Binance Wallet", "Coinbase Wallet", "OKX Wallet"]
-PLATFORMS = ["Solana", "Ethereum", "BSC", "Polygon", "Arbitrum", "Optimism", "Avalanche", "Base"]
+PROMOTIONS = ["WWE", "AEW", "NXT", "TNA", "NJPW", "Ring of Honor", "classic WWF", "WCW"]
+SHOWS = ["RAW", "SmackDown", "AEW Dynamite", "WrestleMania", "SummerSlam", "Royal Rumble", "AEW All In", "Survivor Series"]
 DAYS = ["7", "14", "3", "10", "21", "5"]
 NUMS = ["5", "7", "10", "3", "8", "12", "6", "15"]
 MINUTES = ["10", "15", "5", "20", "8", "12"]
 
 INTROS = [
-    "Hey guys welcome back! In the next few minutes I am going to walk you through this step by step, including the parts most videos skip.",
-    "What is up everyone! Airdrops can be worth your time, but only if you avoid the traps. Let me show you how this really works.",
-    "Hey! Quick heads up before we start: this is education, not financial advice. Now let's break this down properly.",
-    "Welcome back to the channel! A lot of people ask how airdrops actually work and whether they are worth it. Today I am answering that honestly.",
-    "What is going on guys! There is a ton of hype around airdrops, so today we are cutting through it and looking at what actually matters.",
-    "Hey everyone! I know there is a lot of scam content out there about crypto. That is exactly why this video focuses on doing it the safe way.",
-    "What is up! If you are new to crypto and do not want to risk your savings, airdrops are one place to learn. Here is how to start without getting burned.",
-    "Hey guys! By the end of this video you will know exactly how to approach this, and which red flags should make you walk away.",
+    "Hey guys welcome back! In the next few minutes we are breaking this down properly, including the parts most videos skip.",
+    "What is up wrestling fans! Whether you grew up on classic WWF or found wrestling through AEW, this one is for you.",
+    "Hey! Quick heads up before we start: wrestling is scripted entertainment, but the athleticism and the risks are completely real. Now let's get into it.",
+    "Welcome back to the channel! A lot of people ask how this side of wrestling actually works. Today I am answering that honestly.",
+    "What is going on guys! There is a ton of noise around this topic, so today we are cutting through it and looking at what actually happened.",
+    "Hey everyone! I know there are a lot of clickbait wrestling channels out there. That is exactly why this video sticks to what we actually know.",
+    "What is up! If you are new to wrestling and want to understand why millions of fans love it, this is the perfect place to start.",
+    "Hey guys! By the end of this video you will see this match, this moment and this business in a completely different way.",
 ]
 
 SECTION_HOOKS = [
-    "But here is the thing that most people get wrong...",
-    "Now this is the part that surprises most beginners...",
-    "And this is where it gets really interesting...",
-    "I want to stop here for a second because this is super important...",
-    "This next part is what separates careful farmers from people who get drained...",
+    "But here is the part that most fans get wrong...",
+    "Now this is the part that surprises most new fans...",
+    "And this is where the story gets really wild...",
+    "I want to stop here for a second because this detail matters...",
+    "This next part is what separates casual viewers from diehard fans...",
     "Okay so here is the detail that a lot of videos leave out...",
-    "Now pay close attention here because this is where people lose money...",
-    "This is a very common mistake and I do not want you to make it...",
+    "Now pay close attention here because this is where everything changed...",
+    "This is the twist that almost nobody saw coming...",
 ]
 
 OUTROS = [
-    "Alright guys that is everything! The link I use is in the description - it is an affiliate link, so I may earn a small commission at no cost to you. Always verify things yourself. Hit subscribe and I will see you in the next video. Peace!",
-    "And there you have it. Remember: never share your seed phrase, and never pay to receive an airdrop. If you want to try the platform I mentioned, the affiliate link is in the description. Like the video if it helped and subscribe for more. See you next time!",
-    "That is all for today! Results with airdrops are never guaranteed, so treat this as learning, not a paycheck. The link is in the description if you want to check it out. Subscribe for more honest crypto guides and I will catch you in the next one!",
-    "So that is the full breakdown. Take it slow, use a separate wallet, and double check every link. The platform link is in the description and in the pinned comment. Make sure you subscribe so you do not miss the next guide. See you there!",
+    "Alright guys that is everything! If you enjoyed this breakdown, drop your take in the comments - I read them all. Hit subscribe and I will see you at the next show. Peace!",
+    "And there you have it. Remember: the outcomes are scripted, but the bumps, the injuries and the athleticism are very real - respect to everyone who steps in that ring. Like the video if it helped and subscribe for more. See you next time!",
+    "That is all for today! Tell me in the comments which match, feud or moment I should break down next. Subscribe so you do not miss it, and I will catch you in the next one!",
+    "So that is the full story. The comments are open - defend your favorite, argue your case, keep it respectful. Make sure you subscribe so you do not miss the next breakdown. See you there!",
 ]
 
 
@@ -135,30 +134,30 @@ def _title_is_fresh(title: str, past: list) -> bool:
     return bool(title) and all(text_similarity(title, old) < TITLE_SIMILARITY_LIMIT for old in past)
 
 
-def generate_viral_title(topic: str = None, platform: str = None, wallet: str = None, video_format: dict = None):
+def generate_viral_title(topic: str = None, promotion: str = None, show: str = None, video_format: dict = None):
     """Generate a curiosity-driven title that matches the topic and never resembles a past title."""
     past = _past_titles()
     recent_str = "\n".join(f"- {t}" for t in past[-30:]) if past else "None"
     topic_hint = topic or random.choice(TRENDING_TOPICS)
-    platform = platform or random.choice(PLATFORMS)
-    wallet = wallet or random.choice(WALLETS)
+    promotion = promotion or random.choice(PROMOTIONS)
+    show = show or random.choice(SHOWS)
     format_hint = f'\nThe video format is "{video_format["name"]}": {video_format["structure"]}' if video_format else ""
 
-    prompt = f"""You are a YouTube title expert for an honest crypto education channel.
+    prompt = f"""You are a YouTube title expert for an honest pro wrestling fan channel (history, breakdowns, explainers).
 
 Write 1 YouTube title for a video about: "{topic_hint}"{format_hint}
 
 Rules:
 - The title MUST accurately describe that exact topic and format (viewers leave fast if the title over-promises, which kills recommendations)
-- Create a curiosity gap the video really answers: an unexpected contrast, a precise question, a hidden detail, or a surprising mistake
+- Create a curiosity gap the video really answers: an unexpected contrast, a precise question, a hidden detail, or a surprising moment
 - Use a different structure and different key words from ALL of these past titles:
 {recent_str}
-- NEVER claim personal earnings, withdrawals, dollar amounts made, "free money", "zero investment", or guaranteed results
-- No fake urgency (no "ends in X days", "last chance", "act now")
+- NEVER invent match results, injuries, firings, returns or backstage news; never present a rumor as confirmed fact
+- No fake urgency (no "breaking", "just announced", "leaked") unless the topic itself is about news
 - Max 70 characters (longer titles get cut in search and suggested videos), no hashtags, no quotes, at most one ALL-CAPS word
-- SEO: put the words people actually type into YouTube search (e.g. "crypto airdrop", "testnet", "airdrop checker",
-  the project or wallet name) in the first 40 characters; put the curiosity part after them
-- Mention {platform} or {wallet} only if it fits the topic
+- SEO: put the words people actually type into YouTube search (e.g. "WWE", "AEW", "wrestling", the show,
+  match type or era name) in the first 40 characters; put the curiosity part after them
+- Mention {promotion} or {show} only if it fits the topic
 - Natural English a viewer would say out loud: do not paste the format's name into it or add bracketed labels like "(Last SHOCKS)"
 
 Reply with ONLY the title, nothing else."""
@@ -207,8 +206,8 @@ Reply with ONLY the title, nothing else."""
             days=random.choice(DAYS),
             num=random.choice(NUMS),
             minutes=random.choice(MINUTES),
-            platform=platform,
-            wallet=wallet,
+            promotion=promotion,
+            show=show,
         )
         if _title_is_fresh(candidate, past):
             return candidate
@@ -220,19 +219,18 @@ def get_random_elements(topic: str = None, video_format: dict = None):
     """Get all random elements for a unique video. Title is generated for `topic`."""
     from brain.uniqueness import pick_fresh
     topic = topic or get_trending_topic()
-    wallet = random.choice(WALLETS)
-    platform = random.choice(PLATFORMS)
+    show = random.choice(SHOWS)
+    promotion = random.choice(PROMOTIONS)
     return {
         "topic": topic,
-        "title": generate_viral_title(topic, platform=platform, wallet=wallet, video_format=video_format),
+        "title": generate_viral_title(topic, promotion=promotion, show=show, video_format=video_format),
         "format": video_format,
-        "wallet": wallet,
-        "platform": platform,
+        "show": show,
+        "promotion": promotion,
         "days": random.choice(DAYS),
         "num": random.choice(NUMS),
         # Style references only — the script writes its own fresh intro/outro
         "intro": pick_fresh("intro_style", INTROS),
         "section_hook": pick_fresh("section_hook", SECTION_HOOKS),
         "outro": pick_fresh("outro_style", OUTROS),
-        "affiliate_link": AFFILIATE_LINK,
     }

@@ -61,27 +61,27 @@ PIPELINE = [
 ]
 
 RESEARCH_AGENT_ROLES = [
-    "Bitcoin history",
+    "Wrestling history",
     "Latest news monitor",
     "X/Twitter public trend analyst",
     "Reddit public discussion analyst",
-    "Government reports analyst",
+    "Ratings reports analyst",
     "Wikipedia background analyst",
-    "CoinMarketCap-style market analyst",
+    "Box-office and attendance analyst",
     "YouTube comments analyst",
     "Forum analyst",
-    "SEC/regulatory analyst",
-    "ETF analyst",
-    "BlackRock/company analyst",
+    "WWE era analyst",
+    "AEW era analyst",
+    "Classic WWF/WCW analyst",
     "Beginner questions analyst",
-    "Scam-risk analyst",
-    "Wallet UX analyst",
-    "DeFi protocol analyst",
-    "Layer 2 ecosystem analyst",
-    "Solana ecosystem analyst",
-    "Ethereum ecosystem analyst",
-    "BSC ecosystem analyst",
-    "Airdrop tracker analyst",
+    "Rumor-risk analyst",
+    "Match psychology analyst",
+    "Promo analyst",
+    "Tag team division analyst",
+    "Women's division analyst",
+    "Championship lineage analyst",
+    "International wrestling analyst",
+    "Pay-per-view history analyst",
     "Search intent analyst",
     "Title pattern analyst",
     "Thumbnail pattern analyst",
@@ -328,7 +328,7 @@ def _agent_risk(role: str) -> str:
 
 
 def _build_knowledge_graph(topic: str, keywords: list[str]) -> dict[str, Any]:
-    core = ["Bitcoin", "ETF", "BlackRock", "SEC", "Market", "Price", "History", "People", "Companies"]
+    core = ["WWE", "AEW", "WrestleMania", "Attitude Era", "Monday Night Wars", "Championships", "History", "Legends", "Promotions"]
     nodes = [{"id": topic, "type": "topic", "weight": 100}]
     nodes.extend({"id": item, "type": "market_context", "weight": 80 - i * 3} for i, item in enumerate(core))
     nodes.extend({"id": kw.title(), "type": "keyword", "weight": 72 - i * 2} for i, kw in enumerate(keywords[:8]))
@@ -341,14 +341,14 @@ def _scan_opportunities(topic: str, keywords: list[str], rng: random.Random) -> 
     signals = [
         {"source": "public search trends", "signal": f"Beginner demand around {topic}", "strength": rng.randint(78, 96)},
         {"source": "public social discussions", "signal": f"Confusion around {keywords[0] if keywords else topic}", "strength": rng.randint(74, 93)},
-        {"source": "public video patterns", "signal": "Proof-led titles and simple tutorials are common", "strength": rng.randint(80, 97)},
-        {"source": "public regulatory context", "signal": "Safety warnings increase trust for crypto education", "strength": rng.randint(82, 98)},
+        {"source": "public video patterns", "signal": "Story-led breakdowns and ranked lists are common", "strength": rng.randint(80, 97)},
+        {"source": "public fan context", "signal": "Honest, rumor-free breakdowns build trust with wrestling fans", "strength": rng.randint(82, 98)},
     ]
     return {
         "opportunity_score": round(sum(s["strength"] for s in signals) / len(signals), 1),
         "signals": signals,
-        "best_angle": f"Explain {topic} with proof, beginner steps, and scam-safe warnings.",
-        "content_gap": "Most videos promise earnings; fewer explain verification and risk clearly.",
+        "best_angle": f"Tell the real story of {topic} with concrete moments, crowd reactions, and respect for the performers.",
+        "content_gap": "Most videos chase rumors; fewer explain the history and match psychology clearly.",
     }
 
 
@@ -398,9 +398,9 @@ def _build_labs(topic: str, keywords: list[str], rng: random.Random) -> dict[str
         ctr = rng.randint(72, 99)
         thumbnails.append({
             "id": i,
-            "concept": f"{topic[:34]} | proof number | {keywords[i % len(keywords)] if keywords else 'crypto'}",
+            "concept": f"{topic[:34]} | big moment | {keywords[i % len(keywords)] if keywords else 'wrestling'}",
             "ctr_score": ctr,
-            "heatmap": rng.choice(["face-left", "number-center", "wallet-right", "warning-top"]),
+            "heatmap": rng.choice(["face-left", "number-center", "belt-right", "impact-top"]),
             "eye_tracking": rng.choice(["title first", "number first", "badge first"]),
             "emotion": rng.choice(["surprise", "trust", "urgency", "relief"]),
         })
@@ -518,11 +518,11 @@ def update_studio_dashboard(status: str, brief: dict[str, Any] | None = None, er
 def _story_architecture(topic: str, opportunities: dict[str, Any], rng: random.Random) -> list[dict[str, str]]:
     return [
         {"beat": "hook", "goal": "create urgency without hype", "line": opportunities["best_angle"]},
-        {"beat": "context", "goal": "make the viewer feel safe", "line": f"Explain what {topic} is and what it is not."},
-        {"beat": "proof", "goal": "build trust", "line": "Use verifiable examples and avoid guaranteed income claims."},
-        {"beat": "steps", "goal": "give control", "line": "Show a simple checklist viewers can repeat."},
-        {"beat": "warning", "goal": "protect viewer", "line": "Call out fake sites, seed phrases, and payment requests."},
-        {"beat": "cta", "goal": "convert ethically", "line": "Invite the viewer to use the link only after understanding the risks."},
+        {"beat": "context", "goal": "set the stage", "line": f"Explain what {topic} is and what it is not."},
+        {"beat": "proof", "goal": "build trust", "line": "Use famous, verifiable moments and never present rumors as fact."},
+        {"beat": "story", "goal": "deliver the drama", "line": "Walk the viewer through the moments beat by beat, like a ringside storyteller."},
+        {"beat": "respect", "goal": "honor the performers", "line": "Acknowledge the real athleticism and risks behind the scripted show."},
+        {"beat": "cta", "goal": "build community", "line": "Invite the viewer to comment their take and subscribe for the next breakdown."},
     ]
 
 
@@ -537,7 +537,7 @@ def _emotion_direction(psychology: list[dict[str, Any]]) -> dict[str, Any]:
 def _scene_direction(topic: str, rng: random.Random) -> list[dict[str, str]]:
     return [
         {"camera": "fast push-in", "transition": "hard cut", "subtitle": "large keyword highlight", "effect": "proof flash"},
-        {"camera": "slow pan", "transition": "wipe", "subtitle": "step label", "effect": "wallet UI callout"},
+        {"camera": "slow pan", "transition": "wipe", "subtitle": "step label", "effect": "ringside replay callout"},
         {"camera": "locked chart", "transition": "match cut", "subtitle": "risk warning", "effect": "red outline"},
         {"camera": "zoom out", "transition": "fade", "subtitle": "action checklist", "effect": "progress ticks"},
     ]
@@ -562,7 +562,7 @@ def _voice_laboratory(topic: str, rng: random.Random) -> dict[str, Any]:
     return {
         "tested": voices,
         "selected_voice": selected,
-        "selection_rule": "highest predicted retention + clarity for beginner crypto content",
+        "selection_rule": "highest predicted retention + clarity for wrestling storytelling",
     }
 
 
@@ -655,7 +655,7 @@ def _truth_engine(topic: str, agents: list[dict[str, Any]]) -> dict[str, Any]:
     high_risk = [agent for agent in agents if agent["risk"] == "high"]
     return {
         "fact_target": 98,
-        "required_checks": ["no guaranteed earnings", "official links only", "no seed phrase requests", "mark estimates as estimates"],
+        "required_checks": ["no invented results or injuries", "rumors labeled as rumors", "respect for performers", "mark estimates as estimates"],
         "high_risk_agents": len(high_risk),
         "status": "verification_required_before_upload",
     }
@@ -671,7 +671,7 @@ def _enhance_scenes(
             {"time": "0:00", "scene": "Hook", "visual": "proof-led opener", "text_overlay": "WATCH THIS"},
             {"time": "0:30", "scene": "Credibility", "visual": "verified checklist", "text_overlay": "VERIFY FIRST"},
             {"time": "1:00", "scene": "Education", "visual": "simple diagram", "text_overlay": "HOW IT WORKS"},
-            {"time": "1:45", "scene": "Tutorial", "visual": "wallet walkthrough", "text_overlay": "STEP 1"},
+            {"time": "1:45", "scene": "Tutorial", "visual": "wrestling ring walkthrough", "text_overlay": "STEP 1"},
             {"time": "2:30", "scene": "Tutorial2", "visual": "platform walkthrough", "text_overlay": "STEP 2"},
             {"time": "3:00", "scene": "ProTips", "visual": "strategy board", "text_overlay": "PRO TIP"},
             {"time": "3:45", "scene": "Mistakes", "visual": "warning screen", "text_overlay": "AVOID THIS"},
@@ -707,7 +707,7 @@ def _split_sentences(script: str) -> list[str]:
 
 def _consensus(agents: list[dict[str, Any]]) -> str:
     avg = round(sum(a["confidence"] for a in agents) / len(agents), 1)
-    return f"{avg}% confidence: use proof-led education, verify claims, and avoid guaranteed-income framing."
+    return f"{avg}% confidence: tell verifiable wrestling stories, label rumors as rumors, and respect the performers."
 
 
 def _keywords(topic: str) -> list[str]:
@@ -717,7 +717,7 @@ def _keywords(topic: str) -> list[str]:
     for word in words:
         if len(word) > 2 and word not in stop and word not in keywords:
             keywords.append(word)
-    return keywords or ["crypto", "airdrop", "beginner"]
+    return keywords or ["wrestling", "wwe", "aew"]
 
 
 def _seed(topic: str, video_number: int) -> int:
@@ -726,8 +726,9 @@ def _seed(topic: str, video_number: int) -> int:
 
 
 def _has_safety_language(text: str) -> bool:
+    """Respect/safety language for a wrestling channel: real risks, trained pros, no rumors-as-fact."""
     low = text.lower()
-    return any(term in low for term in ["scam", "risk", "never", "official", "verify", "careful"])
+    return any(term in low for term in ["never", "risk", "respect", "scripted", "trained", "careful", "real"])
 
 
 def _sentence_ratio(text: str) -> float:

@@ -10,7 +10,7 @@ from config import PEXELS_API_KEY
 
 
 def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str = "output/videos/clips", exclude_ids: set = None,
-                        fallback: str | None = "technology office", allow_reuse: bool = False) -> list[str]:
+                        fallback: str | None = "wrestling ring", allow_reuse: bool = False) -> list[str]:
     """
     Pexels API se stock video clips download karo.
     Clips used in any past video (or in exclude_ids) are skipped.

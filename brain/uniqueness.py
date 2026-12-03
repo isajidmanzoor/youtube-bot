@@ -20,7 +20,7 @@ MAX_ITEMS = 2000          # per kind, oldest dropped first
 MINHASH_SIZE = 64
 SCRIPT_SIMILARITY_LIMIT = 0.35   # estimated Jaccard of word 5-grams
 TEXT_SIMILARITY_LIMIT = 0.6      # word-set Jaccard for opening lines / questions
-# Titles are short and share niche words ("crypto airdrop"), so they only
+# Titles are short and share niche words ("wwe", "wrestling"), so they only
 # count as repeats when nearly all their key words match
 TITLE_SIMILARITY_LIMIT = 0.75
 
@@ -43,12 +43,12 @@ FORMATS = [
     {"key": "question", "name": "One big question",
      "structure": "Pose one precise question in the first sentence. Build the answer in layers, each layer raising a smaller question that the next layer answers. Give the full answer at the end.",
      "sections": ["The question", "Why the obvious answer is wrong", "Layer 1", "Layer 2", "The full answer"]},
-    {"key": "before_after", "name": "Before you click",
-     "structure": "Walk through the exact moment a beginner is about to connect a wallet or claim. Pause before each click and explain what to check and why.",
-     "sections": ["The moment before the click", "Check 1", "The check that stops most scams", "After the click", "Your checklist"]},
-    {"key": "beginner_vs_pro", "name": "Beginner vs careful pro",
-     "structure": "Compare what a rushed beginner does with what a careful, experienced user does at each stage. End with the single habit that makes the biggest difference.",
-     "sections": ["Two people, same airdrop", "Setup", "Activity", "Claiming", "The habit that matters most"]},
+    {"key": "before_after", "name": "Before the bell",
+     "structure": "Walk through the moments before and during a big match: the entrance, the staredown, the opening lockup, the finish. Pause at each beat and explain what is really happening and why.",
+     "sections": ["The moment before the bell", "The entrance", "The beat most fans miss", "The finish", "What to watch for next time"]},
+    {"key": "beginner_vs_pro", "name": "Rookie vs ring general",
+     "structure": "Compare how a green rookie and a seasoned ring general handle each stage of the same match or storyline. End with the single skill that makes the biggest difference.",
+     "sections": ["Two wrestlers, same match", "The entrance and first impression", "Working the crowd", "The finish", "The skill that matters most"]},
     {"key": "first_week", "name": "First week plan",
      "structure": "Lay out a realistic day-by-day plan for someone's first {n} days. Tease the day where most people quit and explain why.",
      "sections": ["The plan", "Days 1-2", "The day most people quit", "Final days", "Keep or stop?"]},
@@ -59,23 +59,23 @@ FORMATS = [
      "structure": "Explain the topic with one everyday analogy that carries through the whole video. Reveal at the end where the analogy breaks down, because that is where people get hurt.",
      "sections": ["The analogy", "How it works", "Real example", "Where the analogy breaks", "What it means for you"]},
     {"key": "timeline", "name": "Timeline / how it changed",
-     "structure": "Explain how this part of crypto evolved in stages (no invented dates or amounts). Tease what changed most recently and why it matters now, and reveal it at the end.",
+     "structure": "Explain how this part of wrestling evolved in stages (no invented dates or events). Tease what changed most recently and why it matters now, and reveal it at the end.",
      "sections": ["Where it started", "Stage 2", "What changed", "Where it is now", "What to watch next"]},
-    {"key": "cost_breakdown", "name": "True cost breakdown",
-     "structure": "Break down the real costs: gas, time, risk, attention. Ask the viewer to guess the most overlooked cost, and reveal it last.",
-     "sections": ["Guess the hidden cost", "Visible costs", "Time and risk", "The cost nobody counts", "Is it worth it for you?"]},
+    {"key": "cost_breakdown", "name": "The real price",
+     "structure": "Break down what this really costs the people involved: the bumps, the travel, the schedule, the pressure. Ask the viewer to guess the most overlooked cost, and reveal it last.",
+     "sections": ["Guess the hidden cost", "The visible toll", "Road life and schedule", "The cost nobody counts", "Why they still do it"]},
     {"key": "checklist", "name": "Pre-flight checklist",
      "structure": "Build a {n}-step checklist live, explaining why each step exists. Tease the step most people skip and show what happens when they do.",
      "sections": ["Why a checklist", "Steps 1-3", "The step people skip", "Final steps", "Save this list"]},
     {"key": "what_if", "name": "What if?",
-     "structure": "Run through {n} what-if scenarios (e.g. what if the site is fake, what if gas spikes). Each scenario ends with a clear answer. The most dangerous scenario comes last.",
-     "sections": ["What if...", "Scenario 1", "Scenarios 2-3", "The dangerous one", "Your plan"]},
-    {"key": "debunk_advice", "name": "Popular advice, tested",
-     "structure": "Take {n} pieces of common advice and test each against how airdrops actually work. Tease which advice is the worst and reveal it last.",
-     "sections": ["Advice everyone repeats", "Advice 1", "Advice 2", "The worst advice", "Better advice"]},
-    {"key": "anatomy", "name": "Anatomy of one airdrop",
-     "structure": "Dissect a generic airdrop lifecycle step by step (announcement, eligibility, snapshot, claim, sell or hold). Tease the stage where most value is lost.",
-     "sections": ["The lifecycle", "Announcement", "Eligibility and snapshot", "The stage where value is lost", "Claim and after"]},
+     "structure": "Run through {n} what-if scenarios (e.g. what if the crowd turns on the match, what if a spot goes wrong live). Each scenario ends with a clear answer about how wrestlers and producers handle it. The wildest scenario comes last.",
+     "sections": ["What if...", "Scenario 1", "Scenarios 2-3", "The wildest one", "What it teaches you"]},
+    {"key": "debunk_advice", "name": "Popular takes, tested",
+     "structure": "Take {n} takes fans repeat and test each against how the wrestling business actually works. Tease which take is the most wrong and reveal it last.",
+     "sections": ["The take everyone repeats", "Take 1", "Take 2", "The most wrong take", "The smarter way to watch"]},
+    {"key": "anatomy", "name": "Anatomy of one feud",
+     "structure": "Dissect a classic feud's lifecycle step by step (the spark, the promo war, the first match, the stipulation blowoff, the aftermath). Tease the stage where most feuds fall apart.",
+     "sections": ["The lifecycle", "The spark", "The promo war", "The stage where feuds die", "The blowoff and after"]},
 ]
 
 
