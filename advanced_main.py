@@ -98,6 +98,15 @@ def make_complete_video():
                 audio_path = mix_audio_with_music(audio_path, crowd, crowd_mix, 0.05) or audio_path
         except Exception as ce:
             logger.info(f"   Crowd bed skipped: {ce}")
+        # Ring bell over the cold open: the fight-night signature
+        try:
+            from music_gen import generate_bell_intro, overlay_sound
+            bell = generate_bell_intro(filename=f"{run_id}_bell")
+            if bell:
+                bell_mix = os.path.join(AUDIO_DIR, f"{run_id}_bell.mp3")
+                audio_path = overlay_sound(audio_path, bell, bell_mix, 0.45, at=0.0) or audio_path
+        except Exception as be:
+            logger.info(f"   Bell skipped: {be}")
 
         logger.info("🎬 Step 7/9: Stock Clips...")
         update_studio_dashboard("researching_visuals")
@@ -172,6 +181,16 @@ def make_complete_video():
 
         logger.info("🎞️  Step 8/9: Building Video...")
         update_studio_dashboard("rendering")
+        # Previous video's title goes on the end card, so viewers binge the channel
+        watch_next_title = None
+        try:
+            import json as _json
+            brain_file = os.path.expanduser("~/youtube_bot_data/brain_data.json")
+            prev = [v for v in _json.load(open(brain_file)).get("uploaded_videos", []) if v.get("video_id")] if os.path.exists(brain_file) else []
+            if prev:
+                watch_next_title = prev[-1].get("title")
+        except Exception:
+            pass
         video_path = build_advanced_video(
             audio_path,
             clips,
@@ -181,6 +200,7 @@ def make_complete_video():
             film_directives=data.get("studio_directives", {}).get("sentence_directions", []),
             timeline=timeline,
             scene_clips=scene_clips,
+            watch_next=watch_next_title,
         )
         if not video_path: raise RuntimeError("Video build failed")
 
@@ -246,7 +266,7 @@ def make_complete_video():
             if series:
                 add_to_series_playlist(video_id, f"Wrestling Breakdowns: {series.split(' (')[0]}",
                                        f"{series}. Honest pro wrestling breakdowns: history, storylines and match psychology. {CHANNEL_DISCLAIMER}")
-            record_video(title, topic, video_id, title[:30], palette)
+            record_video(title, topic, video_id, title[:30], palette, fmt=(data.get("format") or {}).get("key"))
             record_video_memory(data, extra={
                 "clip_id": [os.path.basename(c)[7:-4] for c in clips if os.path.basename(c).startswith("pexels_")],
                 "clip_query": used_queries,

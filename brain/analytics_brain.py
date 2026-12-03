@@ -54,7 +54,7 @@ def _save_brain(data: dict):
         json.dump(data, f, indent=2)
 
 
-def record_video(title: str, topic: str, video_id: str, title_style: str, palette: str):
+def record_video(title: str, topic: str, video_id: str, title_style: str, palette: str, fmt: str = None):
     """Record video — self-learning starts here."""
     brain = _load_brain()
     brain["video_count"] = brain.get("video_count", 0) + 1
@@ -64,6 +64,7 @@ def record_video(title: str, topic: str, video_id: str, title_style: str, palett
         "topic": topic,
         "video_id": video_id,
         "palette": palette,
+        "format": fmt,
         "uploaded_at": datetime.now().isoformat(),
         "views": 0,  # Will be updated by check_performance()
     })
@@ -107,6 +108,30 @@ def check_and_learn(youtube_api_key: str = None):
             if avg:
                 brain["best_palette"] = max(avg, key=avg.get)
                 print(f"🧠 Brain learned: Best palette = {brain['best_palette']}")
+            # Learn how much of the channel should be current storylines vs
+            # evergreen history, from what viewers actually watch
+            news_views, ever_views, fmt_views = [], [], {}
+            for v in brain["uploaded_videos"]:
+                if v.get("video_id") not in view_data:
+                    continue
+                views = v.get("views", 0)
+                if str(v.get("topic", "")).startswith("The Full Story"):
+                    news_views.append(views)
+                else:
+                    ever_views.append(views)
+                if v.get("format"):
+                    fmt_views.setdefault(v["format"], []).append(views)
+            if len(news_views) >= 5 and len(ever_views) >= 5:
+                na = sum(news_views) / len(news_views)
+                ea = sum(ever_views) / len(ever_views)
+                if na + ea > 0:
+                    brain["news_ratio"] = round(min(0.85, max(0.40, na / (na + ea))), 2)
+                    print(f"🧠 Brain learned: storyline ratio = {brain['news_ratio']} "
+                          f"(storyline avg {na:.0f} vs evergreen avg {ea:.0f} views)")
+            favg = {k: sum(x) / len(x) for k, x in fmt_views.items() if len(x) >= 3}
+            if favg:
+                brain["best_format"] = max(favg, key=favg.get)
+                print(f"🧠 Brain learned: Best format = {brain['best_format']}")
         else:
             brain["best_palette"] = None
         _save_brain(brain)
@@ -135,7 +160,9 @@ def get_smart_topic() -> dict:
     except Exception:
         pass
     fresh_news = [t for t in news_topics if t not in recent_topics]
-    if fresh_news and random.random() < 0.65:
+    # Storyline share starts at 65% and is re-learned from real view counts
+    news_ratio = brain.get("news_ratio") or 0.65
+    if fresh_news and random.random() < news_ratio:
         topic, fmt = pick_angle(fresh_news, recent_topics)
     else:
         topic, fmt = pick_angle(list(dict.fromkeys(news_topics + pool)), recent_topics)

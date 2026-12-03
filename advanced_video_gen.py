@@ -106,6 +106,27 @@ def _try_text(text, fontsize, color, duration, position, start=0):
         return None
 
 
+def _make_chyron(text, duration, start):
+    """Broadcast lower-third: red strap with a gold edge and white bold text,
+    bottom-left above the news ticker. Returns layer clips or None."""
+    try:
+        txt = TextClip(str(text)[:40], fontsize=38, color="white", font="DejaVu-Sans-Bold")
+        pad_x, pad_y = 26, 14
+        bar_w, bar_h = txt.w + pad_x * 2, txt.h + pad_y * 2
+        y = VIDEO_HEIGHT - 170 - bar_h
+        edge = (ColorClip(size=(8, bar_h), color=(255, 212, 0), duration=duration)
+                .set_position((52, y)).set_start(start).set_opacity(0.95)
+                .crossfadein(0.25).crossfadeout(0.25))
+        bar = (ColorClip(size=(bar_w, bar_h), color=(227, 18, 11), duration=duration)
+               .set_position((60, y)).set_start(start).set_opacity(0.92)
+               .crossfadein(0.25).crossfadeout(0.25))
+        label = (txt.set_duration(duration).set_position((60 + pad_x, y + pad_y))
+                 .set_start(start).crossfadein(0.25).crossfadeout(0.25))
+        return [edge, bar, label]
+    except Exception:
+        return None
+
+
 def build_advanced_video(
     audio_path: str,
     clip_paths: list,
@@ -115,6 +136,7 @@ def build_advanced_video(
     film_directives: list = None,
     timeline: list = None,
     scene_clips: dict = None,
+    watch_next: str = None,
 ) -> str | None:
     """Build video with real zoom effects and scene-based editing.
 
@@ -269,9 +291,13 @@ def build_advanced_video(
 
         for start_t, dur, text, color in scene_labels:
             if start_t + dur < total_dur:
-                overlay = _try_text(text, 40, color, dur, ("center", 55), start_t)
-                if overlay:
-                    layers.append(overlay)
+                chyron = _make_chyron(text, dur, start_t)
+                if chyron:
+                    layers.extend(chyron)
+                else:
+                    overlay = _try_text(text, 40, color, dur, ("center", 55), start_t)
+                    if overlay:
+                        layers.append(overlay)
 
         # 3. Persistent watermark + fight-night corner bug
         wm = _try_text("Fan Commentary", 28, "white", total_dur, (30, 30), 0)
@@ -302,6 +328,17 @@ def build_advanced_video(
         )
         if sub:
             layers.append(sub)
+
+        # 6. Watch-next end card (last 12 seconds, above the CTA)
+        if watch_next:
+            nxt = _try_text(
+                ("NEXT: " + str(watch_next))[:60],
+                30, "yellow", min(12, total_dur),
+                ("center", VIDEO_HEIGHT - 170),
+                sub_start
+            )
+            if nxt:
+                layers.append(nxt)
 
         # ── Final composite + export ───────────────────────────
         final = CompositeVideoClip(layers).set_audio(audio).set_duration(total_dur)

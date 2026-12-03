@@ -120,6 +120,56 @@ def generate_crowd_ambience(duration: float, filename: str = "crowd") -> str | N
         return None
 
 
+def generate_bell_intro(filename: str = "bell") -> str | None:
+    """Ring announcer's bell: three decaying strikes - the signature fight-night opener."""
+    try:
+        import wave
+        import numpy as np
+
+        sr = 22050
+
+        def strike(freq=940.0, dur=0.9):
+            t = np.arange(int(sr * dur)) / sr
+            tone = (np.sin(2 * np.pi * freq * t)
+                    + 0.6 * np.sin(2 * np.pi * freq * 2.02 * t)
+                    + 0.3 * np.sin(2 * np.pi * freq * 2.96 * t))
+            return tone * np.exp(-5.0 * t)
+
+        gap = np.zeros(int(sr * 0.28))
+        s = strike()
+        audio = np.concatenate([s, gap, s, gap, strike(dur=1.4)])
+        audio /= (np.abs(audio).max() + 1e-9)
+
+        os.makedirs(MUSIC_DIR, exist_ok=True)
+        path = os.path.join(MUSIC_DIR, f"{filename}.wav")
+        with wave.open(path, "w") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes((audio * 32767 * 0.9).astype(np.int16).tobytes())
+        return path
+    except Exception as e:
+        print(f"⚠️  Bell intro failed: {e}")
+        return None
+
+
+def overlay_sound(base_path: str, sfx_path: str, output_path: str, sfx_volume: float = 0.5, at: float = 0.0) -> str | None:
+    """Lay a short sound effect over the base audio at `at` seconds (no looping)."""
+    try:
+        from moviepy.editor import AudioFileClip, CompositeAudioClip
+
+        base = AudioFileClip(base_path)
+        sfx = AudioFileClip(sfx_path).volumex(sfx_volume).set_start(at)
+        mixed = CompositeAudioClip([base, sfx]).set_duration(base.duration)
+        mixed.write_audiofile(output_path, fps=44100, logger=None)
+        base.close()
+        sfx.close()
+        return output_path
+    except Exception as e:
+        print(f"⚠️  SFX overlay failed: {e}")
+        return None
+
+
 def mix_audio_with_music(voice_path: str, music_path: str, output_path: str, music_volume: float = 0.07) -> str | None:
     """Mix voiceover with background music at low volume."""
     try:
