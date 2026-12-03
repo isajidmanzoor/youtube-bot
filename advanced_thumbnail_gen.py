@@ -33,6 +33,25 @@ BADGE_TEXTS = [
     "NEW", "HOW IT WORKS", "SHOCKING", "NEW FAN GUIDE",
 ]
 
+# Badge matched to the video's format, so the thumbnail promises what the video delivers
+FORMAT_BADGES = {
+    "countdown": "RANKED",
+    "myth_reality": "MYTH BUSTED",
+    "mystery": "THE REAL STORY",
+    "question": "EXPLAINED",
+    "before_after": "RINGSIDE",
+    "beginner_vs_pro": "PRO SECRETS",
+    "first_week": "NEW FAN GUIDE",
+    "red_flags": "SPOT THE SIGNS",
+    "explain_like_five": "EXPLAINED",
+    "timeline": "HISTORY",
+    "cost_breakdown": "THE REAL PRICE",
+    "checklist": "WATCH FIRST",
+    "what_if": "WHAT IF...",
+    "debunk_advice": "TESTED",
+    "anatomy": "FULL STORY",
+}
+
 LAYOUTS = [
     "split_left", "split_right", "center_dramatic",
     "top_heavy", "bottom_banner", "diagonal_split",
@@ -675,12 +694,15 @@ def _readable_on(color):
 
 
 def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "output/thumbnails", force_palette: str = None,
-                                gender: str = "female", bg_image: str = None, bg_query: str = None) -> str | None:
+                                gender: str = "female", bg_image: str = None, bg_query: str = None,
+                                format_key: str = None, topic: str = None) -> str | None:
     """Generate a professional unique thumbnail.
 
     title: the short thumbnail text (2-5 words work best; longer text is shrunk, never cut).
     bg_image: a frame from the video itself, so the thumbnail shows what the video shows.
     bg_query: Pexels photo search used when there is no frame.
+    format_key/topic: pick a badge that matches the video (RANKED for countdowns,
+    FULL STORY for current-storyline recaps), instead of a random one.
     """
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, f"{filename}.jpg")
@@ -688,7 +710,10 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
     palette = next((p for p in PALETTES if p["name"] == force_palette), None) or random.choice(PALETTES)
     from brain.uniqueness import pick_fresh, remember
     layout = pick_fresh("thumb_layout", LAYOUTS)
-    badge = pick_fresh("thumb_badge", BADGE_TEXTS)
+    if topic and str(topic).startswith("The Full Story"):
+        badge = "FULL STORY"
+    else:
+        badge = FORMAT_BADGES.get(format_key) or pick_fresh("thumb_badge", BADGE_TEXTS)
 
     try:
         # ── Background: the video's own frame, else a stock photo ──

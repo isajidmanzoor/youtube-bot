@@ -126,7 +126,7 @@ Return ONLY this exact JSON format:
   "title": "{e['title']}",
   "curiosity_question": "the one question the hook opens and the ending answers",
   "payoff": "one sentence: the answer revealed at the end",
-  "thumbnail_text": "2-4 punchy words, different from the title",
+  "thumbnail_text": "2-4 punchy words, different from the title; for a current-storyline topic it MUST lead with the main superstar's name (e.g. CENA TURNS?, PUNK IS BACK)",
   "script": "FULL SCRIPT HERE - 750-850 words",
   "scenes": [
     {{"time": "0:00", "scene": "section name", "says": "the first 6-10 words of the script where this scene starts, copied exactly", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}

@@ -200,7 +200,8 @@ def make_complete_video():
         # Background is a frame from the video's own opening footage, so the thumbnail shows what the video shows
         frame = _thumbnail_frame([c for i in sorted(scene_clips) for c in scene_clips[i]] or clips, os.path.join(THUMBS_DIR, f"{run_id}_frame.jpg"))
         thumb = generate_advanced_thumbnail(data.get("thumbnail_text") or title, run_id, THUMBS_DIR, force_palette=palette,
-                                            gender=persona_gender, bg_image=frame, bg_query=data.get("search_query"))
+                                            gender=persona_gender, bg_image=frame, bg_query=data.get("search_query"),
+                                            format_key=(data.get("format") or {}).get("key"), topic=topic)
 
         # Watch next: the newest earlier video, so viewers keep watching the channel
         try:
