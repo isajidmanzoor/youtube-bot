@@ -90,6 +90,7 @@ LIVE FIGHT FEEL (make the viewer feel ringside - this is the channel's signature
 - When you describe a match or a key spot, call it PLAY-BY-PLAY in present tense like a ringside commentator: "He ducks the clothesline... SPEAR! One... two... kickout at two and the building explodes!"
 - After every big beat, describe the crowd: the pop, the boos, the chants (factually for famous moments, generically otherwise).
 - Short, punchy sentences during action. Slower, dramatic lines between fights. Build to the finish like a real broadcast.
+- Write the booth like real partners: [COLOR] reacts to what [PBP] just called ("Did you SEE that?!", "I have been saying this for weeks!"), and [PBP] sets [COLOR] up with questions.
 
 CURIOSITY ENGINE (this is what keeps people watching):
 - Sentence 1 IS the hook: a precise, surprising question or contrast about the topic. No greeting, no "welcome back", no channel intro.
@@ -127,9 +128,9 @@ Return ONLY this exact JSON format:
   "curiosity_question": "the one question the hook opens and the ending answers",
   "payoff": "one sentence: the answer revealed at the end",
   "thumbnail_text": "2-4 punchy words, different from the title; for a current-storyline topic it MUST lead with the main superstar's name (e.g. CENA TURNS?, PUNK IS BACK)",
-  "script": "FULL SCRIPT HERE - 750-850 words",
+  "script": "FULL SCRIPT HERE - 750-850 words, written as a TWO-MAN COMMENTARY BOOTH: every paragraph starts with [PBP] or [COLOR]. [PBP] is the lead play-by-play announcer (drives the story, calls the action, opens and closes the video). [COLOR] is the color commentator (reacts to what PBP just said, adds context, hot takes and humor, 1-3 sentences per turn). Open with [PBP], alternate naturally, roughly 65% PBP. The tags are never spoken: write them exactly as [PBP] or [COLOR] at the start of a paragraph only",
   "scenes": [
-    {{"time": "0:00", "scene": "section name", "says": "the first 6-10 words of the script where this scene starts, copied exactly", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}
+    {{"time": "0:00", "scene": "section name", "says": "the first 6-10 SPOKEN words of the script where this scene starts, copied exactly but WITHOUT the [PBP]/[COLOR] tags", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}
   ],
   "description_intro": "2 sentences; the FIRST sentence contains seo.primary_keyword word for word (it is shown in search results), both honest and specific to this video",
   "tags": ["12 tags: the exact search phrases a viewer would type for this video, from specific (show, era, match type) to broad (pro wrestling)"],

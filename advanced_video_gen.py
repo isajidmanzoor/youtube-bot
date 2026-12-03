@@ -217,6 +217,39 @@ def build_advanced_video(
         # ── Text overlay layers ────────────────────────────────
         layers = [bg]
 
+        # ── Broadcast package: vignette + cold open + impact flashes ──
+        # Cinematic vignette over the whole video (subtle dark edges)
+        try:
+            import numpy as _np
+            from moviepy.editor import ImageClip as _ImageClip
+            _yy, _xx = _np.mgrid[0:VIDEO_HEIGHT, 0:VIDEO_WIDTH]
+            _rr = _np.sqrt(((_xx / VIDEO_WIDTH) - 0.5) ** 2 + ((_yy / VIDEO_HEIGHT) - 0.5) ** 2)
+            _alpha = (_np.clip((_rr - 0.42) / 0.38, 0, 1) * 150).astype(_np.uint8)
+            _vign = _np.zeros((VIDEO_HEIGHT, VIDEO_WIDTH, 4), dtype=_np.uint8)
+            _vign[..., 3] = _alpha
+            layers.append(_ImageClip(_vign, transparent=True).set_duration(total_dur))
+        except Exception as _ve:
+            print(f"⚠️  Vignette skipped: {_ve}")
+        # Cold open: darkened first seconds under the title, like a broadcast intro
+        try:
+            layers.append(
+                ColorClip(size=(VIDEO_WIDTH, VIDEO_HEIGHT), color=(0, 0, 0),
+                          duration=min(2.6, total_dur)).set_opacity(0.55).set_start(0)
+            )
+        except Exception:
+            pass
+        # White impact flash on every scene change (broadcast replay cut)
+        try:
+            for _item in (timeline or [])[1:]:
+                _st = float(_item.get("start", 0))
+                if 1.0 < _st < total_dur - 1.0:
+                    layers.append(
+                        ColorClip(size=(VIDEO_WIDTH, VIDEO_HEIGHT), color=(255, 255, 255),
+                                  duration=0.12).set_opacity(0.5).set_start(_st)
+                    )
+        except Exception:
+            pass
+
         # 1. Title card (first 5 seconds)
         if title:
             short_title = title[:55] + "..." if len(title) > 55 else title

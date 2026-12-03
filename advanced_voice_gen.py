@@ -168,6 +168,130 @@ def generate_advanced_voiceover(script: str, filename: str, voice_profile: dict 
         return None
 
 
+# ── Two-man commentary booth ─────────────────────────────────
+# (play-by-play voice, color commentator voice) — contrast in energy and accent
+BOOTH_PAIRS = [
+    (("en-US-AndrewNeural", "+12%", "+2Hz"), ("en-US-GuyNeural", "+2%", "-2Hz")),
+    (("en-US-BrianNeural", "+10%", "+0Hz"), ("en-GB-RyanNeural", "+2%", "-2Hz")),
+    (("en-US-ChristopherNeural", "+10%", "-2Hz"), ("en-AU-WilliamMultilingualNeural", "+3%", "+0Hz")),
+    (("en-US-AndrewNeural", "+12%", "+0Hz"), ("en-US-AriaNeural", "+4%", "+0Hz")),
+    (("en-US-GuyNeural", "+10%", "+0Hz"), ("en-US-EmmaNeural", "+3%", "+0Hz")),
+]
+
+
+def _clean_spoken(text: str) -> str:
+    """Strip markup, emoji, tags and stage directions from text meant to be spoken."""
+    import re as _re
+    clean = text.replace("*", "").replace("#", "").replace("_", "")
+    for em in ("👉", "✅", "🔥", "💰", "🚀", "⚡", "🤼", "👇", "🔔"):
+        clean = clean.replace(em, "")
+    clean = _re.sub(r"\[[^\]]*\]", " ", clean)
+    clean = _re.sub(r"\(\s*\d{1,2}:\d{2}[^)]*\)", " ", clean)
+    clean = _re.sub(r"(?i)\b(hook|scene|cta|outro|intro|narrator|voice-?over)\s*:\s*", " ", clean)
+    return " ".join(clean.split())
+
+
+def generate_commentary_booth(script: str, filename: str) -> str | None:
+    """Two-voice broadcast booth from a script whose paragraphs start with [PBP] or [COLOR].
+
+    Each speaker turn is synthesized with its own Edge TTS voice, the turns are
+    concatenated, and the word timings are merged (shifted by each turn's start)
+    so scene sync still knows when every word is spoken.
+    Returns the mp3 path, or None so the caller falls back to a single voice.
+    """
+    import re as _re
+    import json as _json
+    try:
+        import asyncio
+        import edge_tts
+        import inspect
+    except Exception as e:
+        print(f"⚠️ Booth unavailable (edge_tts missing): {e}")
+        return None
+
+    parts = _re.split(r"\[(PBP|COLOR)\]", script)
+    turns = []
+    lead = parts[0].strip()
+    if lead:
+        turns.append(("PBP", lead))
+    for tag, text in zip(parts[1::2], parts[2::2]):
+        text = text.strip()
+        if text:
+            turns.append((tag, text))
+    if len(turns) < 4 or sum(1 for t, _ in turns if t == "COLOR") < 2:
+        return None  # not a real two-man script
+
+    pbp_voice, color_voice = random.choice(BOOTH_PAIRS)
+    os.makedirs(AUDIO_DIR, exist_ok=True)
+    output_path = os.path.join(AUDIO_DIR, f"{filename}.mp3")
+    seg_paths, all_words, offset = [], [], 0.0
+
+    supports_boundary = "boundary" in inspect.signature(edge_tts.Communicate).parameters
+
+    async def _gen(text, voice, path):
+        name, rate, pitch = voice
+        kwargs = {"rate": rate, "pitch": pitch}
+        if supports_boundary:
+            kwargs["boundary"] = "WordBoundary"
+        communicate = edge_tts.Communicate(text, name, **kwargs)
+        words = []
+        if not hasattr(communicate, "stream"):
+            await communicate.save(path)
+            return words
+        with open(path, "wb") as f:
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    f.write(chunk["data"])
+                elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                    start = chunk["offset"] / 1e7
+                    ws = str(chunk.get("text", "")).split() or [""]
+                    step = chunk.get("duration", 0) / 1e7 / len(ws)
+                    words += [[round(start + k * step, 3), w] for k, w in enumerate(ws)]
+        return words
+
+    try:
+        for i, (tag, text) in enumerate(turns):
+            spoken = _clean_spoken(text)
+            if not spoken:
+                continue
+            seg = os.path.join(AUDIO_DIR, f"{filename}_seg{i}.mp3")
+            words = asyncio.run(_gen(spoken, pbp_voice if tag == "PBP" else color_voice, seg))
+            if not (os.path.exists(seg) and os.path.getsize(seg) > 500):
+                raise RuntimeError(f"segment {i} came back empty")
+            dur = get_audio_duration(seg)
+            all_words += [[round(offset + t, 3), w] for t, w in words]
+            offset += dur
+            seg_paths.append(seg)
+
+        if len(seg_paths) < 4:
+            raise RuntimeError("too few spoken segments")
+
+        from moviepy.editor import AudioFileClip, concatenate_audioclips
+        clips = [AudioFileClip(p) for p in seg_paths]
+        combined = concatenate_audioclips(clips)
+        combined.write_audiofile(output_path, fps=44100, logger=None)
+        for c in clips:
+            c.close()
+
+        if not (os.path.exists(output_path) and os.path.getsize(output_path) > 10000):
+            raise RuntimeError("combined audio too small")
+        if all_words:
+            with open(output_path + ".words.json", "w") as f:
+                _json.dump(all_words, f)
+        print(f"✅ Voice (booth): {output_path} ({os.path.getsize(output_path)//1024}KB, "
+              f"{len(seg_paths)} turns, PBP={pbp_voice[0]}, COLOR={color_voice[0]})")
+        return output_path
+    except Exception as e:
+        print(f"⚠️ Booth failed, falling back to single voice: {e}")
+        return None
+    finally:
+        for p in seg_paths:
+            try:
+                os.remove(p)
+            except Exception:
+                pass
+
+
 def get_audio_duration(audio_path: str) -> float:
     """Get audio duration in seconds."""
     try:

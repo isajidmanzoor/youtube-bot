@@ -1,4 +1,4 @@
-import os, sys, shutil, uuid, random, glob, math
+import os, re, sys, shutil, uuid, random, glob, math
 from datetime import datetime
 
 from advanced_script_gen import generate_advanced_script
@@ -61,13 +61,24 @@ def make_complete_video():
         logger.info("🎙️  Step 5/9: Natural Voice...")
         update_studio_dashboard("voice_generation")
         persona_gender = random.choice(["male", "female"])
-        logger.info(f"   Persona: {persona_gender}")
-        raw_audio = generate_advanced_voiceover(
-            data["script"],
-            f"{run_id}_raw",
-            voice_profile=data.get("studio_directives", {}).get("voice"),
-            gender=persona_gender,
-        )
+        # Two-man commentary booth first (scripts are written as [PBP]/[COLOR] dialogue);
+        # any problem falls back to the proven single voice
+        raw_audio = None
+        try:
+            from advanced_voice_gen import generate_commentary_booth
+            raw_audio = generate_commentary_booth(data["script"], f"{run_id}_raw")
+            if raw_audio:
+                logger.info("   Persona: two-man commentary booth")
+        except Exception as be:
+            logger.info(f"   Booth skipped: {be}")
+        if not raw_audio:
+            logger.info(f"   Persona: {persona_gender}")
+            raw_audio = generate_advanced_voiceover(
+                data["script"],
+                f"{run_id}_raw",
+                voice_profile=data.get("studio_directives", {}).get("voice"),
+                gender=persona_gender,
+            )
         if not raw_audio: raise RuntimeError("Voice failed")
         dur = get_audio_duration(raw_audio)
         logger.info(f"   {dur:.1f}s ({dur/60:.1f}min)")
@@ -78,6 +89,15 @@ def make_complete_video():
         os.makedirs(AUDIO_DIR, exist_ok=True)
         final_audio = os.path.join(AUDIO_DIR, f"{run_id}.mp3")
         audio_path = mix_audio_with_music(raw_audio, music, final_audio, 0.07) if music else raw_audio
+        # Arena crowd bed under everything: the live-fight room tone
+        try:
+            from music_gen import generate_crowd_ambience
+            crowd = generate_crowd_ambience(dur + 5, filename=f"{run_id}_crowd")
+            if crowd:
+                crowd_mix = os.path.join(AUDIO_DIR, f"{run_id}_full.mp3")
+                audio_path = mix_audio_with_music(audio_path, crowd, crowd_mix, 0.05) or audio_path
+        except Exception as ce:
+            logger.info(f"   Crowd bed skipped: {ce}")
 
         logger.info("🎬 Step 7/9: Stock Clips...")
         update_studio_dashboard("researching_visuals")
@@ -105,7 +125,9 @@ def make_complete_video():
         # Each scene gets its own footage, searched for what the voice says in it,
         # and enough of it (~1 clip per 8s: faster cuts = live-fight energy)
         # that no shot repeats inside the video
-        timeline = scene_timeline(data["script"], data.get("scenes", []), raw_audio, dur)
+        # The booth tags are written, never spoken, so scene sync gets the spoken text
+        spoken_script = re.sub(r"\[(PBP|COLOR)\]\s*", "", data["script"])
+        timeline = scene_timeline(spoken_script, data.get("scenes", []), raw_audio, dur)
         data["description"] = retime_description(data["description"], timeline)
         clips, used_queries, scene_clips = [], [], {}
 

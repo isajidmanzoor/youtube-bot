@@ -71,6 +71,55 @@ def generate_background_music(duration: float, mood: str = None, filename: str =
         return None
 
 
+def generate_crowd_ambience(duration: float, filename: str = "crowd") -> str | None:
+    """Synthesize an arena-crowd noise bed (no download needed).
+
+    Shaped noise with slow swells and a few surge peaks reads as a distant
+    arena roar once mixed at low volume under voice and music.
+    """
+    try:
+        import wave
+        import numpy as np
+
+        sr = 22050
+        n = int(max(5.0, duration) * sr)
+        rng = np.random.default_rng()
+
+        white = rng.standard_normal(n)
+        brown = np.cumsum(white)
+        brown -= brown.mean()
+        brown /= (np.abs(brown).max() + 1e-9)
+
+        # Remove the deep rumble, soften the highs: a distant-roar band
+        rumble = np.convolve(brown, np.ones(400) / 400, mode="same")
+        crowd = brown - rumble
+        crowd = np.convolve(crowd, np.ones(8) / 8, mode="same")
+
+        # Slow breathing swells + a few bigger surges (like pops after a spot)
+        t = np.arange(n) / sr
+        env = 0.6 + 0.25 * np.sin(2 * np.pi * t / 23.0) + 0.15 * np.sin(2 * np.pi * t / 7.3 + 1.7)
+        for _ in range(max(2, int(duration / 45))):
+            center = rng.uniform(10, max(12.0, duration - 5))
+            width = rng.uniform(2.5, 5.0)
+            env = env + 0.9 * np.exp(-0.5 * ((t - center) / width) ** 2)
+        crowd *= env
+        crowd /= (np.abs(crowd).max() + 1e-9)
+
+        os.makedirs(MUSIC_DIR, exist_ok=True)
+        path = os.path.join(MUSIC_DIR, f"{filename}.wav")
+        data16 = (crowd * 32767 * 0.9).astype(np.int16)
+        with wave.open(path, "w") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes(data16.tobytes())
+        print(f"✅ Crowd ambience: {path} ({os.path.getsize(path)//1024}KB)")
+        return path
+    except Exception as e:
+        print(f"⚠️  Crowd ambience failed: {e}")
+        return None
+
+
 def mix_audio_with_music(voice_path: str, music_path: str, output_path: str, music_volume: float = 0.07) -> str | None:
     """Mix voiceover with background music at low volume."""
     try:
