@@ -103,7 +103,8 @@ def make_complete_video():
             "championship belt closeup", "medal winner celebration", "team locker room",
         ]
         # Each scene gets its own footage, searched for what the voice says in it,
-        # and enough of it (~1 clip per 10s) that no shot repeats inside the video
+        # and enough of it (~1 clip per 8s: faster cuts = live-fight energy)
+        # that no shot repeats inside the video
         timeline = scene_timeline(data["script"], data.get("scenes", []), raw_audio, dur)
         data["description"] = retime_description(data["description"], timeline)
         clips, used_queries, scene_clips = [], [], {}
@@ -117,7 +118,7 @@ def make_complete_video():
 
         for i, item in enumerate(timeline):
             scene = item["scene"]
-            need = max(1, math.ceil((item["end"] - item["start"]) / 10))
+            need = max(1, math.ceil((item["end"] - item["start"]) / 8))
             queries = [scene.get("visual"), " ".join(str(scene.get("visual") or "").split()[:2]), data.get("search_query")]
             got = []
             for q in dict.fromkeys(x for x in queries if x):
@@ -126,7 +127,7 @@ def make_complete_video():
                 got += _fetch(q, need - len(got))
             scene_clips[i] = got
             logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {str(scene.get('visual') or '-')[:30]:30} | {len(got)} clips")
-        total_needed = max(6, int(dur / 10))
+        total_needed = max(8, int(dur / 8))
         for _ in range(6):
             if len(clips) >= total_needed:
                 break

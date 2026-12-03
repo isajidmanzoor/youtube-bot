@@ -86,6 +86,11 @@ Sections, in order:
 {sections}
 Where it fits, use {e['promotion']} and {e['show']} as the concrete example.
 
+LIVE FIGHT FEEL (make the viewer feel ringside - this is the channel's signature):
+- When you describe a match or a key spot, call it PLAY-BY-PLAY in present tense like a ringside commentator: "He ducks the clothesline... SPEAR! One... two... kickout at two and the building explodes!"
+- After every big beat, describe the crowd: the pop, the boos, the chants (factually for famous moments, generically otherwise).
+- Short, punchy sentences during action. Slower, dramatic lines between fights. Build to the finish like a real broadcast.
+
 CURIOSITY ENGINE (this is what keeps people watching):
 - Sentence 1 IS the hook: a precise, surprising question or contrast about the topic. No greeting, no "welcome back", no channel intro.
 - Within the first 15 seconds, promise what the viewer will know by the end (the open loop).
@@ -134,10 +139,11 @@ Return ONLY this exact JSON format:
 Give 8-10 scenes: one or two per section, in order, with times spread across 0:00-5:00.
 SCENES MUST MATCH THE VOICE: each "says" is copied word for word from the script, in script order,
 and each "visual" is a concrete thing a camera can film at that moment, never an abstract idea,
-and never the same visual twice. Favor REAL fight and wrestling footage searches so the video
-feels like a genuine fight breakdown (e.g. "wrestlers grappling ring", "boxer heavy bag training",
-"mma fighters cage", "muscular athlete gym", "referee boxing ring", "arena crowd cheering",
-"wrestling ring ropes closeup", "athlete taped fists", "coach cornerman talking", "stadium lights night")."""
+and never the same visual twice. AT LEAST 6 scenes must be real FIGHT ACTION searches so the video
+feels like watching a live fight (e.g. "wrestlers grappling ring", "boxers exchange punches ring",
+"mma takedown cage", "wrestling match action", "fighter knockout punch", "referee counting boxing"),
+and the rest atmosphere ("arena crowd cheering", "stadium lights night", "fighters faceoff staredown",
+"coach cornerman talking"). Action first, atmosphere second."""
 
 
 def _call_model(prompt: str, temperature: float = 0.92):

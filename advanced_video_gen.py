@@ -240,10 +240,13 @@ def build_advanced_video(
                 if overlay:
                     layers.append(overlay)
 
-        # 3. Persistent watermark
+        # 3. Persistent watermark + fight-night corner bug
         wm = _try_text("Fan Commentary", 28, "white", total_dur, (30, 30), 0)
         if wm:
             layers.append(wm)
+        bug = _try_text("FIGHT NIGHT", 30, "red", total_dur, (VIDEO_WIDTH - 260, 30), 0)
+        if bug:
+            layers.append(bug)
 
         # 4. Disclaimer (last 35 seconds)
         link_start = max(0, total_dur - 35)
