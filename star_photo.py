@@ -37,6 +37,12 @@ WIKI_TITLES = {
     "Stone Cold Steve Austin": "Stone Cold Steve Austin",
 }
 
+# Stars whose Wikipedia lead photo is unsuitable for a thumbnail (e.g. a rude
+# gesture that gets videos age-limited / demonetized): use this Commons file instead.
+PHOTO_OVERRIDES = {
+    "Jon Moxley": "Jon Moxley International Champion.jpg",
+}
+
 _API = "https://en.wikipedia.org/w/api.php"
 _HEADERS = {"User-Agent": "wrestling-fan-bot/1.0 (youtube thumbnail attribution; contact via channel)"}
 
@@ -109,6 +115,7 @@ def make_star_clip(photo_path: str, out_path: str, duration: float = 6.0):
     Returns the mp4 path or None."""
     try:
         from PIL import Image, ImageFilter, ImageEnhance
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
         im = Image.open(photo_path).convert("RGB")
         bg = im.copy()
         scale = max(1920 / bg.width, 1080 / bg.height)
@@ -149,23 +156,37 @@ def fetch_star_photo(name: str, cache_dir: str = "output/thumbnails/_star_cache"
 
         os.makedirs(cache_dir, exist_ok=True)
         slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+        if name in PHOTO_OVERRIDES:
+            slug += "_alt"  # never reuse a cached copy of the replaced lead photo
         photo_path = os.path.join(cache_dir, f"{slug}.jpg")
         credit_path = os.path.join(cache_dir, f"{slug}.credit.txt")
         if os.path.exists(photo_path) and os.path.exists(credit_path):
             with open(credit_path, encoding="utf-8") as f:
                 return photo_path, f.read().strip()
 
-        # 1) The page's lead image (Wikipedia biographies require freely licensed photos)
-        r = requests.get(_API, params={
-            "action": "query", "format": "json", "redirects": 1,
-            "prop": "pageimages", "piprop": "thumbnail|name", "pithumbsize": 1200,
-            "titles": WIKI_TITLES.get(name, name),
-        }, headers=_HEADERS, timeout=30)
-        r.raise_for_status()
-        pages = (r.json().get("query") or {}).get("pages") or {}
-        page = next(iter(pages.values()), {})
-        thumb = (page.get("thumbnail") or {}).get("source")
-        file_name = page.get("pageimage")
+        if name in PHOTO_OVERRIDES:
+            # 1a) A hand-picked Commons file
+            file_name = PHOTO_OVERRIDES[name]
+            r = requests.get(_API, params={
+                "action": "query", "format": "json",
+                "prop": "imageinfo", "iiprop": "url", "iiurlwidth": 1200,
+                "titles": f"File:{file_name}",
+            }, headers=_HEADERS, timeout=30)
+            r.raise_for_status()
+            info = next(iter(((r.json().get("query") or {}).get("pages") or {}).values()), {})
+            thumb = ((info.get("imageinfo") or [{}])[0]).get("thumburl")
+        else:
+            # 1b) The page's lead image (Wikipedia biographies require freely licensed photos)
+            r = requests.get(_API, params={
+                "action": "query", "format": "json", "redirects": 1,
+                "prop": "pageimages", "piprop": "thumbnail|name", "pithumbsize": 1200,
+                "titles": WIKI_TITLES.get(name, name),
+            }, headers=_HEADERS, timeout=30)
+            r.raise_for_status()
+            pages = (r.json().get("query") or {}).get("pages") or {}
+            page = next(iter(pages.values()), {})
+            thumb = (page.get("thumbnail") or {}).get("source")
+            file_name = page.get("pageimage")
         if not thumb or not file_name:
             return None, None
 
