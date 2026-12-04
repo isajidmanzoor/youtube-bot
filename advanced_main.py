@@ -42,7 +42,8 @@ def make_complete_video():
         )
 
         logger.info("📝 Step 3/9: AI Script Laboratory (5+ min)...")
-        data = generate_advanced_script(topic=topic, intelligence=intelligence, video_format=bd.get("format"))
+        data = generate_advanced_script(topic=topic, intelligence=intelligence, video_format=bd.get("format"),
+                                        universe=bd.get("universe"))
         data = enhance_script_data(data, intelligence)
         title = data["title"]; result["title"] = title
         logger.info(f"   {title} | {len(data['script'].split())} words")
@@ -150,7 +151,22 @@ def make_complete_video():
         for i, item in enumerate(timeline):
             scene = item["scene"]
             need = max(1, math.ceil((item["end"] - item["start"]) / 8))
-            queries = [scene.get("visual"), " ".join(str(scene.get("visual") or "").split()[:2]), data.get("search_query")]
+            vis = str(scene.get("visual") or "")
+            # Universe episodes: "AI: ..." scenes become AI-generated motion shots of our roster
+            if bd.get("universe") and vis.strip().lower().startswith("ai:"):
+                try:
+                    from brain import universe as _uni
+                    aipath = _uni.make_ai_clip(vis.split(":", 1)[1].strip(), clip_dir, i)
+                except Exception as ae:
+                    logger.info(f"   AI scene error: {ae}")
+                    aipath = None
+                if aipath:
+                    clips.append(aipath)
+                    scene_clips[i] = [aipath]
+                    logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | AI: {vis[4:32]:28} | 1 clips")
+                    continue
+                vis = "wrestling match action"
+            queries = [vis or scene.get("visual"), " ".join(str(vis or scene.get("visual") or "").split()[:2]), data.get("search_query")]
             got = []
             for q in dict.fromkeys(x for x in queries if x):
                 if len(got) >= need:
@@ -171,6 +187,8 @@ def make_complete_video():
             if len(clips) >= minimum:
                 break
             q = item["scene"].get("visual") or data.get("search_query") or "wrestling ring"
+            if str(q).strip().lower().startswith("ai:"):
+                q = data.get("search_query") or "wrestling match action"
             used_queries.append(q)
             exclude = {os.path.basename(c)[7:-4] for c in clips}
             got = fetch_pexels_videos(q, min(5, minimum - len(clips)), clip_dir, exclude_ids=exclude, fallback=None, allow_reuse=True)
@@ -262,10 +280,19 @@ def make_complete_video():
         video_id = upload_video(video_path, title, data["description"], data["tags"], thumb)
         if video_id:
             _pin_comment(video_id, data.get("comment",""))
-            series = (data.get("format") or {}).get("name")
-            if series:
-                add_to_series_playlist(video_id, f"Wrestling Breakdowns: {series.split(' (')[0]}",
-                                       f"{series}. Honest pro wrestling breakdowns: history, storylines and match psychology. {CHANNEL_DISCLAIMER}")
+            if bd.get("universe"):
+                add_to_series_playlist(video_id, "SteelStorm Wrestling (AI Universe)",
+                                       f"Our original fictional wrestling universe: every character and storyline is invented, with AI-generated imagery. {CHANNEL_DISCLAIMER}")
+                try:
+                    from brain import universe as _uni
+                    _uni.record_episode(bd["universe"]["episode"], title, data.get("payoff") or "")
+                except Exception as ue:
+                    logger.info(f"   Universe record skipped: {ue}")
+            else:
+                series = (data.get("format") or {}).get("name")
+                if series:
+                    add_to_series_playlist(video_id, f"Wrestling Breakdowns: {series.split(' (')[0]}",
+                                           f"{series}. Honest pro wrestling breakdowns: history, storylines and match psychology. {CHANNEL_DISCLAIMER}")
             record_video(title, topic, video_id, title[:30], palette, fmt=(data.get("format") or {}).get("key"))
             record_video_memory(data, extra={
                 "clip_id": [os.path.basename(c)[7:-4] for c in clips if os.path.basename(c).startswith("pexels_")],

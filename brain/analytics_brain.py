@@ -159,13 +159,26 @@ def get_smart_topic() -> dict:
         news_topics = [f"The Full Story: {h}" for h in get_latest_wrestling_news(limit=6) if len(h) > 25]
     except Exception:
         pass
-    fresh_news = [t for t in news_topics if t not in recent_topics]
-    # Storyline share starts at 65% and is re-learned from real view counts
-    news_ratio = brain.get("news_ratio") or 0.65
-    if fresh_news and random.random() < news_ratio:
-        topic, fmt = pick_angle(fresh_news, recent_topics)
+    # Fictional AI-universe episodes (SteelStorm Wrestling): our own characters,
+    # AI-generated imagery, running storylines with continuity
+    universe_bd = None
+    try:
+        if random.random() < float(brain.get("universe_ratio", 0.30)):
+            from brain import universe as uni
+            universe_bd = uni.next_episode_brief()
+    except Exception as ue:
+        print(f"⚠️  Universe mode skipped: {ue}")
+
+    if universe_bd:
+        topic, fmt = pick_angle([universe_bd["topic"]], recent_topics)
     else:
-        topic, fmt = pick_angle(list(dict.fromkeys(news_topics + pool)), recent_topics)
+        fresh_news = [t for t in news_topics if t not in recent_topics]
+        # Storyline share starts at 65% and is re-learned from real view counts
+        news_ratio = brain.get("news_ratio") or 0.65
+        if fresh_news and random.random() < news_ratio:
+            topic, fmt = pick_angle(fresh_news, recent_topics)
+        else:
+            topic, fmt = pick_angle(list(dict.fromkeys(news_topics + pool)), recent_topics)
     video_format = format_details(fmt)
 
     # Use best performing palette if we know it, else rotate
@@ -191,4 +204,5 @@ def get_smart_topic() -> dict:
         "recommended_palette": recommended_palette,
         "video_number": video_num,
         "format": video_format,
+        "universe": universe_bd,
     }

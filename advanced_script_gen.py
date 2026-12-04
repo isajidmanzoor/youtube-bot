@@ -26,7 +26,8 @@ DISCLAIMER = "Fan commentary channel. Not affiliated with WWE, AEW or any wrestl
 MAX_ATTEMPTS = 3
 
 
-def generate_advanced_script(topic: str = None, intelligence: dict | None = None, video_format: dict | None = None):
+def generate_advanced_script(topic: str = None, intelligence: dict | None = None, video_format: dict | None = None,
+                             universe: dict | None = None):
     """Generate a complete 5+ minute curiosity-driven script that repeats nothing from past videos."""
     video_format = video_format or format_details(random.choice(FORMATS))
     # Title is generated for the chosen topic, so title and script always match
@@ -34,25 +35,43 @@ def generate_advanced_script(topic: str = None, intelligence: dict | None = None
 
     intelligence_prompt = _format_intelligence_for_prompt(intelligence) if intelligence else ""
 
-    # Add latest wrestling news for current, relevant content
+    universe_prompt = ""
+    if universe:
+        # Fictional-universe episode: our own promotion and canon replace the real ones
+        try:
+            from brain.universe import PROMOTION, WEEKLY_SHOW
+            e["promotion"], e["show"] = PROMOTION, WEEKLY_SHOW
+        except Exception:
+            pass
+        universe_prompt = f"""
+
+FICTIONAL UNIVERSE MODE (this episode is OUR original fiction):
+{universe.get('prompt_block', '')}
+- The HONESTY RULES above protect REAL people; this roster is fictional and fully ours, so invent the match freely inside the booking rules.
+- NEVER mention WWE, AEW, or any real wrestler or promotion anywhere in this video.
+- For 5-7 of the scenes, set "visual" to an AI image prompt that starts with exactly "AI: " and shows OUR named wrestlers at that moment (e.g. "AI: Kade Vortex diving off the top rope onto Rex Tempest"). The remaining scenes use normal stock searches ("arena crowd cheering", "stadium lights night").
+"""
+
+    # Add latest wrestling news for current, relevant content (not in fictional episodes)
     news_prompt = ""
-    try:
-        from news_fetcher import get_latest_wrestling_news
-        news = get_latest_wrestling_news(limit=3)
-        if news:
-            news_list = "\n".join(f"- {n}" for n in news)
-            news_prompt = f"\n\nIMPORTANT: You may reference one of these real recent wrestling headlines naturally in your script (as context that the wrestling world is active right now). Present them as reported news, never add details that are not in the headline:\n{news_list}\n"
-    except Exception:
-        pass
+    if not universe:
+        try:
+            from news_fetcher import get_latest_wrestling_news
+            news = get_latest_wrestling_news(limit=3)
+            if news:
+                news_list = "\n".join(f"- {n}" for n in news)
+                news_prompt = f"\n\nIMPORTANT: You may reference one of these real recent wrestling headlines naturally in your script (as context that the wrestling world is active right now). Present them as reported news, never add details that are not in the headline:\n{news_list}\n"
+        except Exception:
+            pass
 
     feedback = ""
     best = None
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        prompt = _build_prompt(e, video_format, intelligence_prompt, news_prompt, feedback)
+        prompt = _build_prompt(e, video_format, intelligence_prompt, news_prompt + universe_prompt, feedback)
         data = _call_model(prompt, temperature=min(1.1, 0.92 + 0.08 * (attempt - 1)))
         if not data:
             break
-        data = _finalize(data, e, video_format, intelligence)
+        data = _finalize(data, e, video_format, intelligence, universe=universe)
         report = data["uniqueness"]
         if report["unique"]:
             return data
@@ -66,7 +85,7 @@ def generate_advanced_script(topic: str = None, intelligence: dict | None = None
     # Caller blocks the upload if even the best draft still repeats past content
     if best:
         return best
-    return _finalize(_fallback(e, video_format, intelligence), e, video_format, intelligence)
+    return _finalize(_fallback(e, video_format, intelligence), e, video_format, intelligence, universe=universe)
 
 
 def _build_prompt(e, video_format, intelligence_prompt, news_prompt, feedback):
@@ -187,7 +206,7 @@ def _call_model(prompt: str, temperature: float = 0.92):
         return None
 
 
-def _finalize(data, e, video_format, intelligence):
+def _finalize(data, e, video_format, intelligence, universe=None):
     """Fill metadata (disclaimer always present) and run the uniqueness check."""
     data["title"] = e["title"]
     data["topic"] = e["topic"]
@@ -230,16 +249,21 @@ def _finalize(data, e, video_format, intelligence):
             hashtags.append(h); seen_h.add(h.lower())
     hashtag_line = " ".join(f"#{h}" for h in hashtags[:8])
 
+    fiction_line = ""
+    if universe:
+        fiction_line = "🌌 This episode is ORIGINAL FICTION: every wrestler and storyline is an invented character from our AI universe, with AI-generated imagery.\n"
     timestamps = "\n".join(f"{s.get('time', '')} - {s.get('scene', '')}" for s in scenes if s.get("time"))
     data["description"] = (
         f"{intro}\n\n"
         + seo_block
         + (f"⏱️ TIMESTAMPS\n{timestamps}\n\n" if timestamps else "")
-        + f"🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n{DISCLAIMER}\n\n"
+        + f"🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n{fiction_line}{DISCLAIMER}\n\n"
         "⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n"
         "🔔 Subscribe for wrestling breakdowns all week!\n\n"
         f"{hashtag_line}"
     )
+    if universe:
+        data["universe"] = True
 
     question = data.get("comment_question") or f"What part of {e['topic'].lower()} should I cover next?"
     data["comment"] = (f"{question} 👇\n\n🤼 {DISCLAIMER}\n"
@@ -247,7 +271,10 @@ def _finalize(data, e, video_format, intelligence):
 
     # Tags: primary keyword first, then the model's search phrases, then channel staples
     tags = [primary] + [str(t) for t in data.get("tags", []) if t] + secondary
-    tags += ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]
+    if universe:
+        tags += ["ai wrestling", "fictional wrestling universe", e["promotion"].lower(), "pro wrestling", e["topic"].lower()[:30]]
+    else:
+        tags += ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]
     deduped, seen_t = [], set()
     for t in tags:
         k = " ".join(str(t).split()).lower()
