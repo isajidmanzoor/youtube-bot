@@ -216,26 +216,30 @@ def _face_card(photo_path, palette, height):
     return card.rotate(random.uniform(-5, 5), expand=True, resample=Image.BICUBIC)
 
 
-def _add_reaction_face(img, palette, seed_val=None):
-    """Add a large shocked reaction face on the right, never the same photo twice.
+def _add_reaction_face(img, palette, seed_val=None, star_photo=None):
+    """Add a large face on the right: the featured wrestler's licensed photo when
+    there is one, else a shocked reaction face (never the same photo twice).
 
     With rembg installed the person is cut out (viral thumbnail style);
     otherwise the face is shown as a framed card. Returns (img, added).
     """
     try:
         from brain.uniqueness import pick_fresh, remember
-        query = pick_fresh("reaction_query", GLAM_REACTION_QUERIES)
-        photo_path = _fetch_pexels_photo(query, cache_dir="output/thumbnails/_reaction_cache", kind="reaction_photo")
-        if not photo_path:
-            query = pick_fresh("reaction_query", STYLISH_REACTION_QUERIES)
+        if star_photo and os.path.exists(star_photo):
+            photo_path, query = star_photo, "featured wrestler"
+        else:
+            query = pick_fresh("reaction_query", GLAM_REACTION_QUERIES)
             photo_path = _fetch_pexels_photo(query, cache_dir="output/thumbnails/_reaction_cache", kind="reaction_photo")
-        if not photo_path:
-            # Stylish searches used up or unavailable: any shocked face still beats none
-            query = pick_fresh("reaction_query", REACTION_QUERIES)
-            photo_path = _fetch_pexels_photo(query, cache_dir="output/thumbnails/_reaction_cache", kind="reaction_photo")
-        if not photo_path:
-            return img, False
-        remember("reaction_query", query)
+            if not photo_path:
+                query = pick_fresh("reaction_query", STYLISH_REACTION_QUERIES)
+                photo_path = _fetch_pexels_photo(query, cache_dir="output/thumbnails/_reaction_cache", kind="reaction_photo")
+            if not photo_path:
+                # Stylish searches used up or unavailable: any shocked face still beats none
+                query = pick_fresh("reaction_query", REACTION_QUERIES)
+                photo_path = _fetch_pexels_photo(query, cache_dir="output/thumbnails/_reaction_cache", kind="reaction_photo")
+            if not photo_path:
+                return img, False
+            remember("reaction_query", query)
 
         cutout_path = photo_path.replace(".jpg", "_cutout.png")
         has_cutout = os.path.exists(cutout_path) or (
@@ -695,7 +699,7 @@ def _readable_on(color):
 
 def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "output/thumbnails", force_palette: str = None,
                                 gender: str = "female", bg_image: str = None, bg_query: str = None,
-                                format_key: str = None, topic: str = None) -> str | None:
+                                format_key: str = None, topic: str = None, star_photo: str = None) -> str | None:
     """Generate a professional unique thumbnail.
 
     title: the short thumbnail text (2-5 words work best; longer text is shrunk, never cut).
@@ -754,7 +758,7 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
         img = Image.alpha_composite(img.convert("RGBA"), glow).convert("RGB")
 
         # ── Right side: reaction cutout, else the host avatar ──
-        img, has_face = _add_reaction_face(img, palette)
+        img, has_face = _add_reaction_face(img, palette, star_photo=star_photo)
         if not has_face:
             img, has_face = _add_avatar_to_thumbnail(img, palette, layout, gender, size=300)
         draw = ImageDraw.Draw(img)

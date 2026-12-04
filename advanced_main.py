@@ -259,9 +259,28 @@ def make_complete_video():
         # Thumbnail carries the short curiosity text, so it adds to the title instead of repeating it
         # Background is a frame from the video's own opening footage, so the thumbnail shows what the video shows
         frame = _thumbnail_frame([c for i in sorted(scene_clips) for c in scene_clips[i]] or clips, os.path.join(THUMBS_DIR, f"{run_id}_frame.jpg"))
+        # Featured real wrestler: freely licensed Wikipedia photo + mandatory credit.
+        # Never for fictional-universe episodes (those must show no real people).
+        star_photo = None
+        if not bd.get("universe"):
+            try:
+                from star_photo import find_star, fetch_star_photo
+                star = (find_star(data.get("thumbnail_text")) or find_star(title)
+                        or find_star(topic) or find_star(data.get("script", "")[:1500]))
+                if star:
+                    star_photo, credit = fetch_star_photo(star)
+                    if star_photo and credit:
+                        data["description"] = data["description"].rstrip() + f"\n\n📷 {credit}"
+                        logger.info(f"   Star photo: {star}")
+                    else:
+                        star_photo = None
+            except Exception as se:
+                logger.info(f"   Star photo skipped: {se}")
+                star_photo = None
         thumb = generate_advanced_thumbnail(data.get("thumbnail_text") or title, run_id, THUMBS_DIR, force_palette=palette,
                                             gender=persona_gender, bg_image=frame, bg_query=data.get("search_query"),
-                                            format_key=(data.get("format") or {}).get("key"), topic=topic)
+                                            format_key=(data.get("format") or {}).get("key"), topic=topic,
+                                            star_photo=star_photo)
 
         # Watch next: the newest earlier video, so viewers keep watching the channel
         try:
