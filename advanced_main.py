@@ -259,21 +259,34 @@ def make_complete_video():
         # Thumbnail carries the short curiosity text, so it adds to the title instead of repeating it
         # Background is a frame from the video's own opening footage, so the thumbnail shows what the video shows
         frame = _thumbnail_frame([c for i in sorted(scene_clips) for c in scene_clips[i]] or clips, os.path.join(THUMBS_DIR, f"{run_id}_frame.jpg"))
-        # Featured real wrestler: freely licensed Wikipedia photo + mandatory credit.
-        # Never for fictional-universe episodes (those must show no real people).
+        # EVERY thumbnail gets a wrestler's face.
+        # Real videos: the featured superstar's freely licensed Wikipedia photo + mandatory credit.
+        # Fictional-universe episodes: an AI portrait of OUR roster wrestler (never a real person).
         star_photo = None
-        if not bd.get("universe"):
+        if bd.get("universe"):
             try:
-                from star_photo import find_star, fetch_star_photo
-                star = (find_star(data.get("thumbnail_text")) or find_star(title)
-                        or find_star(topic) or find_star(data.get("script", "")[:1500]))
-                if star:
-                    star_photo, credit = fetch_star_photo(star)
-                    if star_photo and credit:
-                        data["description"] = data["description"].rstrip() + f"\n\n📷 {credit}"
-                        logger.info(f"   Star photo: {star}")
-                    else:
-                        star_photo = None
+                from brain import universe as _uni
+                feud = (bd["universe"].get("feud") or {})
+                for name in (data.get("featured_superstar"), feud.get("a"), feud.get("b")):
+                    star_photo = _uni.make_ai_portrait(name, os.path.join(THUMBS_DIR, "_universe"))
+                    if star_photo:
+                        logger.info(f"   Universe face: {name}")
+                        break
+            except Exception as se:
+                logger.info(f"   Universe face skipped: {se}")
+                star_photo = None
+        else:
+            try:
+                from star_photo import pick_star_photo
+                star, star_photo, credit = pick_star_photo(
+                    featured=data.get("featured_superstar", ""), thumbnail_text=data.get("thumbnail_text", ""),
+                    title=title, topic=topic, script=data.get("script", ""),
+                    promotion=(data.get("elements") or {}).get("promotion", ""))
+                if star_photo and credit:
+                    data["description"] = data["description"].rstrip() + f"\n\n📷 {credit}"
+                    logger.info(f"   Star photo: {star}")
+                else:
+                    star_photo = None
             except Exception as se:
                 logger.info(f"   Star photo skipped: {se}")
                 star_photo = None

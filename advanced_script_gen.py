@@ -49,6 +49,7 @@ FICTIONAL UNIVERSE MODE (this episode is OUR original fiction):
 {universe.get('prompt_block', '')}
 - The HONESTY RULES above protect REAL people; this roster is fictional and fully ours, so invent the match freely inside the booking rules.
 - NEVER mention WWE, AEW, or any real wrestler or promotion anywhere in this video.
+- "featured_superstar" is one of OUR roster names (the main-event wrestler tonight), never a real person.
 - For 5-7 of the scenes, set "visual" to an AI image prompt that starts with exactly "AI: " and shows OUR named wrestlers at that moment (e.g. "AI: Kade Vortex diving off the top rope onto Rex Tempest"). The remaining scenes use normal stock searches ("arena crowd cheering", "stadium lights night").
 """
 
@@ -146,7 +147,8 @@ Return ONLY this exact JSON format:
   "title": "{e['title']}",
   "curiosity_question": "the one question the hook opens and the ending answers",
   "payoff": "one sentence: the answer revealed at the end",
-  "thumbnail_text": "2-4 punchy words, different from the title; for a current-storyline topic it MUST lead with the main superstar's name (e.g. CENA TURNS?, PUNK IS BACK)",
+  "featured_superstar": "the ONE wrestler this video centers on, full ring name (e.g. Roman Reigns, Brock Lesnar, John Cena). EVERY video has one, even countdowns and history topics: pick the wrestler at the heart of it and talk about them by name several times in the script. Their face goes on the thumbnail",
+  "thumbnail_text": "2-4 punchy words, different from the title, that LEAD with the featured superstar's name (e.g. CENA TURNS?, PUNK IS BACK, LESNAR SNAPS)",
   "script": "FULL SCRIPT HERE - 750-850 words, written as a TWO-MAN COMMENTARY BOOTH: every paragraph starts with [PBP] or [COLOR]. [PBP] is the lead play-by-play announcer (drives the story, calls the action, opens and closes the video). [COLOR] is the color commentator (reacts to what PBP just said, adds context, hot takes and humor, 1-3 sentences per turn). Open with [PBP], alternate naturally, roughly 65% PBP. The tags are never spoken: write them exactly as [PBP] or [COLOR] at the start of a paragraph only",
   "scenes": [
     {{"time": "0:00", "scene": "section name", "says": "the first 6-10 SPOKEN words of the script where this scene starts, copied exactly but WITHOUT the [PBP]/[COLOR] tags", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}

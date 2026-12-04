@@ -54,6 +54,55 @@ def find_star(text: str) -> str | None:
     return None
 
 
+def rank_stars(text: str) -> list:
+    """Every star named in the text, most-mentioned first."""
+    text = str(text or "")
+    counts = {}
+    for name in STAR_NAMES:
+        flags = 0 if name.startswith("The ") else re.IGNORECASE
+        n = len(re.findall(rf"(?<![A-Za-z]){re.escape(name)}(?![A-Za-z])", text, flags))
+        if n:
+            counts[name] = n
+    return sorted(counts, key=lambda k: -counts[k])
+
+
+# Last resort when a video names no one we know: the promotion's top faces
+HEADLINERS = {
+    "aew": ["Jon Moxley", "Kenny Omega", "Will Ospreay", "MJF", "Swerve Strickland"],
+    "wwe": ["Roman Reigns", "Cody Rhodes", "John Cena", "Brock Lesnar", "CM Punk", "Seth Rollins"],
+    "classic": ["Stone Cold Steve Austin", "The Undertaker", "The Rock", "Hulk Hogan", "Ric Flair"],
+}
+
+
+def pick_star_photo(featured: str = "", thumbnail_text: str = "", title: str = "",
+                    topic: str = "", script: str = "", promotion: str = ""):
+    """(star, photo_path, credit) - always tries hard to find a face.
+    Order: the script's featured superstar, names in thumbnail/title/topic,
+    most-mentioned in the script, then the promotion's headliners."""
+    candidates = []
+    for t in (featured, thumbnail_text, title, topic):
+        s = find_star(t)
+        if s:
+            candidates.append(s)
+    candidates += rank_stars(script)
+    p = f"{promotion} {topic} {title}".lower()
+    key = "aew" if ("aew" in p or "dynamite" in p or "collision" in p) else \
+          "classic" if ("wwf" in p or "attitude era" in p or "legend" in p) else "wwe"
+    import random as _r
+    candidates += _r.sample(HEADLINERS[key], len(HEADLINERS[key]))
+    seen = set()
+    for star in candidates:
+        if star in seen:
+            continue
+        seen.add(star)
+        path, credit = fetch_star_photo(star)
+        if path and credit:
+            return star, path, credit
+        if len(seen) >= 8:
+            break
+    return None, None, None
+
+
 def _strip_html(s: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", str(s or "")).split())
 

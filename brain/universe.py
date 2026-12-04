@@ -119,6 +119,42 @@ def _character_details(prompt: str) -> str:
     return ("; ".join(details)) if details else ""
 
 
+def make_ai_portrait(name: str, out_dir: str) -> str | None:
+    """Thumbnail face for a FICTIONAL roster wrestler (Pollinations, free).
+    Returns a jpg path or None. Refuses names that are not on our roster."""
+    w = next((r for r in ROSTER if r["name"].lower() == str(name or "").strip().lower()), None)
+    if not w:
+        return None
+    try:
+        import requests
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, f"portrait_{w['name'].replace(' ', '_').lower()}.jpg")
+        if os.path.exists(path) and os.path.getsize(path) > 20000:
+            return path
+        prompt = (f"dramatic waist-up portrait of a fictional original pro wrestler, {w['look']}, "
+                  "intense stare at camera, arena spotlights behind, dark background, "
+                  "photorealistic, sharp focus, sports poster style")
+        url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt)
+               + f"?width=1024&height=1024&nologo=true&seed={random.randint(1, 999999)}")
+        r = requests.get(url, timeout=120, headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
+        if len(r.content) < 20000:
+            return None
+        with open(path, "wb") as f:
+            f.write(r.content)
+        try:  # trim the free-tier watermark strip
+            from PIL import Image as _PILImage
+            im = _PILImage.open(path).convert("RGB")
+            im.crop((0, 0, im.width, int(im.height * 0.94))).save(path, quality=92)
+        except Exception:
+            pass
+        print(f"🌌 AI portrait: {w['name']}")
+        return path
+    except Exception as e:
+        print(f"⚠️  AI portrait failed ({e})")
+        return None
+
+
 def make_ai_clip(prompt: str, out_dir: str, idx, duration: float = 8.0) -> str | None:
     """Free jugaad: Pollinations.ai image -> cinematic zoom motion clip (mp4).
 
