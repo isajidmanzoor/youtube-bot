@@ -103,6 +103,40 @@ def pick_star_photo(featured: str = "", thumbnail_text: str = "", title: str = "
     return None, None, None
 
 
+def make_star_clip(photo_path: str, out_path: str, duration: float = 6.0):
+    """Turn the star's licensed photo into a 1920x1080 broadcast shot:
+    blurred, darkened copy as background, sharp photo centered, slow push-in.
+    Returns the mp4 path or None."""
+    try:
+        from PIL import Image, ImageFilter, ImageEnhance
+        im = Image.open(photo_path).convert("RGB")
+        bg = im.copy()
+        scale = max(1920 / bg.width, 1080 / bg.height)
+        bg = bg.resize((int(bg.width * scale) + 1, int(bg.height * scale) + 1))
+        left, top = (bg.width - 1920) // 2, (bg.height - 1080) // 2
+        bg = bg.crop((left, top, left + 1920, top + 1080)).filter(ImageFilter.GaussianBlur(28))
+        bg = ImageEnhance.Brightness(bg).enhance(0.45)
+        fg_scale = 1000 / im.height
+        fg = im.resize((int(im.width * fg_scale), 1000))
+        if fg.width > 1800:
+            fg = fg.crop(((fg.width - 1800) // 2, 0, (fg.width - 1800) // 2 + 1800, 1000))
+        bg.paste(fg, ((1920 - fg.width) // 2, 40))
+        frame_path = os.path.splitext(out_path)[0] + ".jpg"
+        bg.save(frame_path, quality=92)
+
+        from moviepy.editor import ImageClip
+        clip = ImageClip(frame_path).set_duration(duration)
+        clip = clip.resize(lambda t: 1.0 + 0.05 * t / duration)
+        clip = clip.crop(x_center=clip.w / 2, y_center=clip.h / 2, width=1920, height=1080)
+        clip.write_videofile(out_path, fps=24, codec="libx264", preset="fast", audio=False, logger=None)
+        clip.close()
+        if os.path.exists(out_path) and os.path.getsize(out_path) > 30000:
+            return out_path
+    except Exception as e:
+        print(f"⚠️  Star clip failed: {e}")
+    return None
+
+
 def _strip_html(s: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", str(s or "")).split())
 

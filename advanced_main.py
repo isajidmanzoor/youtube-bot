@@ -148,9 +148,34 @@ def make_complete_video():
             clips.extend(got)
             return got
 
+        # The featured superstar appears IN the video too: their licensed photo becomes
+        # a broadcast shot in the opening scene and in up to 3 scenes that name them.
+        star_name, star_photo, star_credit, star_clip = None, None, None, None
+        star_scenes = set()
+        if not bd.get("universe"):
+            try:
+                from star_photo import pick_star_photo, make_star_clip
+                star_name, star_photo, star_credit = pick_star_photo(
+                    featured=data.get("featured_superstar", ""), thumbnail_text=data.get("thumbnail_text", ""),
+                    title=title, topic=topic, script=data.get("script", ""),
+                    promotion=(data.get("elements") or {}).get("promotion", ""))
+                if star_photo:
+                    star_clip = make_star_clip(star_photo, os.path.join(clip_dir, "star_feature.mp4"))
+                if star_clip:
+                    last = star_name.split()[-1].lower()
+                    named = [i for i, it in enumerate(timeline)
+                             if last in f"{it['scene'].get('says', '')} {it['scene'].get('text_overlay', '')}".lower()]
+                    star_scenes = {0, *named[:3]}
+                    logger.info(f"   Star in video: {star_name} (scenes {sorted(star_scenes)})")
+            except Exception as se:
+                logger.info(f"   Star in video skipped: {se}")
+                star_clip = None
+
         for i, item in enumerate(timeline):
             scene = item["scene"]
             need = max(1, math.ceil((item["end"] - item["start"]) / 8))
+            if star_clip and i in star_scenes:
+                need = max(1, need - 1)
             vis = str(scene.get("visual") or "")
             # Universe episodes: "AI: ..." scenes become AI-generated motion shots of our roster
             if bd.get("universe") and vis.strip().lower().startswith("ai:"):
@@ -172,6 +197,9 @@ def make_complete_video():
                 if len(got) >= need:
                     break
                 got += _fetch(q, need - len(got))
+            if star_clip and i in star_scenes:
+                # Scene 0 opens on the star; later scenes cut to them after the action
+                got = [star_clip] + got if i == 0 else got[:1] + [star_clip] + got[1:]
             scene_clips[i] = got
             logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {str(scene.get('visual') or '-')[:30]:30} | {len(got)} clips")
         total_needed = max(8, int(dur / 8))
@@ -258,12 +286,12 @@ def make_complete_video():
         os.makedirs(THUMBS_DIR, exist_ok=True)
         # Thumbnail carries the short curiosity text, so it adds to the title instead of repeating it
         # Background is a frame from the video's own opening footage, so the thumbnail shows what the video shows
-        frame = _thumbnail_frame([c for i in sorted(scene_clips) for c in scene_clips[i]] or clips, os.path.join(THUMBS_DIR, f"{run_id}_frame.jpg"))
+        frame = _thumbnail_frame([c for i in sorted(scene_clips) for c in scene_clips[i] if c != star_clip] or clips,os.path.join(THUMBS_DIR, f"{run_id}_frame.jpg"))
         # EVERY thumbnail gets a wrestler's face.
         # Real videos: the featured superstar's freely licensed Wikipedia photo + mandatory credit.
         # Fictional-universe episodes: an AI portrait of OUR roster wrestler (never a real person).
-        star_photo = None
         if bd.get("universe"):
+            star_photo = None
             try:
                 from brain import universe as _uni
                 feud = (bd["universe"].get("feud") or {})
@@ -275,21 +303,13 @@ def make_complete_video():
             except Exception as se:
                 logger.info(f"   Universe face skipped: {se}")
                 star_photo = None
+        elif star_photo and star_credit:
+            # Same star as in the video (picked in step 7); credit covers video + thumbnail
+            data["description"] = data["description"].rstrip() + f"\n\n📷 Photo of {star_name} ({'in video and thumbnail' if star_clip else 'thumbnail'}): " \
+                + star_credit.split(": ", 1)[-1]
+            logger.info(f"   Star photo: {star_name}")
         else:
-            try:
-                from star_photo import pick_star_photo
-                star, star_photo, credit = pick_star_photo(
-                    featured=data.get("featured_superstar", ""), thumbnail_text=data.get("thumbnail_text", ""),
-                    title=title, topic=topic, script=data.get("script", ""),
-                    promotion=(data.get("elements") or {}).get("promotion", ""))
-                if star_photo and credit:
-                    data["description"] = data["description"].rstrip() + f"\n\n📷 {credit}"
-                    logger.info(f"   Star photo: {star}")
-                else:
-                    star_photo = None
-            except Exception as se:
-                logger.info(f"   Star photo skipped: {se}")
-                star_photo = None
+            star_photo = None
         thumb = generate_advanced_thumbnail(data.get("thumbnail_text") or title, run_id, THUMBS_DIR, force_palette=palette,
                                             gender=persona_gender, bg_image=frame, bg_query=data.get("search_query"),
                                             format_key=(data.get("format") or {}).get("key"), topic=topic,
