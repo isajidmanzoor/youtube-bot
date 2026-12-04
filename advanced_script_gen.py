@@ -8,6 +8,7 @@ from __future__ import annotations
 import requests
 import json
 import random
+import re
 import os
 import sys
 
@@ -76,17 +77,18 @@ FICTIONAL UNIVERSE MODE (this episode is OUR original fiction):
         report = data["uniqueness"]
         if report["unique"]:
             return data
-        print(f"⚠️ Draft {attempt} repeats past content: {'; '.join(report['problems'])}")
+        print(f"⚠️ Draft {attempt} rejected: {'; '.join(report['problems'])}")
         if best is None or report["script_overlap"] < best["uniqueness"]["script_overlap"]:
             best = data
-        feedback = ("\n\nYOUR PREVIOUS DRAFT WAS REJECTED because it repeated past videos: "
+        feedback = ("\n\nYOUR PREVIOUS DRAFT WAS REJECTED: "
                     + "; ".join(report["problems"])
-                    + ". Write a completely different opening line, curiosity question, thumbnail text, on-screen text and wording.")
+                    + ". Fix every point: write fresh wording where it repeated past videos, and make the "
+                      "thumbnail text and the featured superstar match exactly what the script delivers.")
 
     # Caller blocks the upload if even the best draft still repeats past content
     if best:
-        return best
-    return _finalize(_fallback(e, video_format, intelligence), e, video_format, intelligence, universe=universe)
+        return _repair_thumbnail(best)
+    return _repair_thumbnail(_finalize(_fallback(e, video_format, intelligence), e, video_format, intelligence, universe=universe))
 
 
 def _build_prompt(e, video_format, intelligence_prompt, news_prompt, feedback):
@@ -148,7 +150,7 @@ Return ONLY this exact JSON format:
   "curiosity_question": "the one question the hook opens and the ending answers",
   "payoff": "one sentence: the answer revealed at the end",
   "featured_superstar": "the ONE wrestler this video centers on, full ring name (e.g. Roman Reigns, Brock Lesnar, John Cena). EVERY video has one, even countdowns and history topics: pick the wrestler at the heart of it and talk about them by name several times in the script. Their face goes on the thumbnail",
-  "thumbnail_text": "2-4 punchy words, different from the title, that LEAD with the featured superstar's name (e.g. CENA TURNS?, PUNK IS BACK, LESNAR SNAPS)",
+  "thumbnail_text": "2-4 punchy words that LEAD with the featured superstar's name and state THIS video's real angle, matching the title and the payoff (title '5 Myths Busted' -> MOXLEY MYTHS BUSTED, not MOXLEY SHATTERS). Every word must be something the script actually says and shows: a viewer who clicks for the thumbnail must get exactly that",
   "script": "FULL SCRIPT HERE - 750-850 words, written as a TWO-MAN COMMENTARY BOOTH: every paragraph starts with [PBP] or [COLOR]. [PBP] is the lead play-by-play announcer (drives the story, calls the action, opens and closes the video). [COLOR] is the color commentator (reacts to what PBP just said, adds context, hot takes and humor, 1-3 sentences per turn). Open with [PBP], alternate naturally, roughly 65% PBP. The tags are never spoken: write them exactly as [PBP] or [COLOR] at the start of a paragraph only",
   "scenes": [
     {{"time": "0:00", "scene": "section name", "says": "the first 6-10 SPOKEN words of the script where this scene starts, copied exactly but WITHOUT the [PBP]/[COLOR] tags", "visual": "2-4 word stock footage search that SHOWS what is said in this scene", "text_overlay": "max 6 words, written for THIS video"}}
@@ -287,9 +289,71 @@ def _finalize(data, e, video_format, intelligence, universe=None):
     data["search_query"] = data.get("search_query") or "wrestling ring fight"
 
     data["uniqueness"] = uniqueness_report(data)
+    # Thumbnail promise must be what the video delivers: a mismatch sends the draft back
+    mismatch = _thumbnail_mismatch(data)
+    if mismatch:
+        data["uniqueness"]["unique"] = False
+        data["uniqueness"].setdefault("problems", []).extend(mismatch)
     word_count = len(script.split())
     print(f"✅ Script: {data['title']} | {video_format['name']}")
     print(f"   Words: {word_count} (~{word_count // 150} min read) | overlap with past: {data['uniqueness']['script_overlap']:.0%}")
+    return data
+
+
+_THUMB_STOP = {"the", "and", "for", "with", "this", "that", "what", "why", "how", "who", "was",
+               "is", "are", "his", "her", "its", "of", "to", "in", "on", "at", "vs", "a", "an"}
+
+
+def _stem(w: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", w.lower())[:5]
+
+
+def _thumbnail_mismatch(data) -> list:
+    """Problems where the thumbnail promises something the script does not deliver."""
+    problems = []
+    script = re.sub(r"\[(PBP|COLOR)\]", " ", str(data.get("script", ""))).lower()
+    script_stems = {_stem(w) for w in script.split()}
+    thumb = str(data.get("thumbnail_text", ""))
+    star = str(data.get("featured_superstar", "")).strip()
+    if star:
+        last = star.split()[-1].lower()
+        mentions = len(re.findall(rf"(?<![a-z]){re.escape(last)}(?![a-z])", script))
+        if mentions < 4:
+            problems.append(f"the thumbnail features {star} but the script names them only {mentions} times; "
+                            f"make {star} the center of the story (at least 4 mentions, opening and payoff)")
+    missing = [w for w in re.findall(r"[A-Za-z0-9']+", thumb)
+               if len(w) > 2 and w.lower() not in _THUMB_STOP and _stem(w) not in script_stems]
+    if missing:
+        problems.append(f"thumbnail words {', '.join(missing)} promise something the script never says; "
+                        "every thumbnail claim must be shown in the video")
+    return problems
+
+
+def _safe_thumbnail(data) -> str:
+    """Fallback thumbnail text built only from the star and the honest title."""
+    star = str(data.get("featured_superstar", "")).strip()
+    title = str(data.get("title", ""))
+    angle = title.split(":", 1)[1] if ":" in title else title
+    angle = " ".join(re.sub(r"[^\w#' ]", " ", angle).split()[:3])
+    return (f"{star.split()[-1]} · {angle}" if star else angle).upper()
+
+
+def _repair_thumbnail(data):
+    """Retries ran out: make the thumbnail honest instead of failing the whole run.
+    A star the script barely mentions is dropped (the photo picker then uses the
+    most-mentioned star), and unsupported thumbnail words are replaced."""
+    if not _thumbnail_mismatch(data):
+        return data
+    star = str(data.get("featured_superstar", "")).strip()
+    if star:
+        last = star.split()[-1].lower()
+        body = str(data.get("script", "")).lower()
+        if len(re.findall(rf"(?<![a-z]){re.escape(last)}(?![a-z])", body)) < 4:
+            data["featured_superstar"] = ""
+    if _thumbnail_mismatch(data):
+        data["thumbnail_text"] = _safe_thumbnail(data)
+        print(f"🩹 Thumbnail text rebuilt to match the video: {data['thumbnail_text']}")
+    data["uniqueness"] = uniqueness_report(data)
     return data
 
 
