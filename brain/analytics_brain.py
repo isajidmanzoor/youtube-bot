@@ -160,10 +160,13 @@ def get_smart_topic() -> dict:
     except Exception:
         pass
     # Fictional AI-universe episodes (SteelStorm Wrestling): our own characters,
-    # AI-generated imagery, running storylines with continuity
+    # AI-generated imagery, running storylines with continuity.
+    # OFF by default: the channel owner wants a real WWE/AEW superstar in every
+    # video. Set the UNIVERSE_RATIO env var (e.g. 0.3) to bring episodes back.
     universe_bd = None
     try:
-        if random.random() < float(brain.get("universe_ratio", 0.30)):
+        import os as _os
+        if random.random() < float(_os.environ.get("UNIVERSE_RATIO", "0")):
             from brain import universe as uni
             universe_bd = uni.next_episode_brief()
     except Exception as ue:

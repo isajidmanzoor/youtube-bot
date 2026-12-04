@@ -96,6 +96,20 @@ def _build_prompt(e, video_format, intelligence_prompt, news_prompt, feedback):
     past_questions = "\n".join(f"- {q}" for q in seen("curiosity_question")[-15:]) or "- none yet"
     past_thumbs = ", ".join(seen("thumbnail_text")[-20:]) or "none yet"
     sections = "\n".join(f"{i}. {s}" for i, s in enumerate(video_format["sections"], 1))
+    star_block = ""
+    if "FICTIONAL UNIVERSE MODE" not in news_prompt:
+        try:
+            from star_photo import STAR_NAMES, recent_stars
+            recent = ", ".join(recent_stars(6)) or "none yet"
+            star_block = (
+                "\n\nSUPERSTAR OF THIS VIDEO (every video centers on one real WWE/AEW superstar):\n"
+                f"- Pick featured_superstar from this list (we have licensed photos of them): {', '.join(STAR_NAMES)}.\n"
+                "- If the topic or headline names one of them, that is the pick. Otherwise pick the one most truly "
+                "connected to the topic, and build the story around them (their matches, rivalries, moments) using only real, widely known facts.\n"
+                f"- Recently featured, so prefer someone else unless the topic is about them: {recent}.\n")
+        except Exception:
+            pass
+    news_prompt = news_prompt + star_block
 
     return f"""You are an elite YouTube scriptwriter for an honest pro wrestling fan channel (WWE, AEW, classic WWF, wrestling history and match breakdowns).
 Create a DETAILED 5-minute video script (750-850 words) about: "{e['topic']}"
