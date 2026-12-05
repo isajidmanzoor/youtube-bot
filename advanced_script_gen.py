@@ -172,7 +172,7 @@ Return ONLY this exact JSON format:
   "description_intro": "2 sentences; the FIRST sentence contains seo.primary_keyword word for word (it is shown in search results), both honest and specific to this video",
   "tags": ["12 tags: the exact search phrases a viewer would type for this video, from specific (show, era, match type) to broad (pro wrestling)"],
   "seo": {{
-    "primary_keyword": "the single phrase people most type into YouTube for this topic, 2-5 words",
+    "primary_keyword": "the single phrase people most type into YouTube for this video, 2-5 words, normally the featured superstar's name plus WWE/AEW, the show or the topic (e.g. 'Roman Reigns WrestleMania', 'Jon Moxley AEW title', 'Cody Rhodes SmackDown')",
     "secondary_keywords": ["6-8 related phrases people also search for this video, each 2-5 words, no repeats of the primary"],
     "hashtags": ["3 hashtags specific to THIS video, CamelCase, without the # sign"]
   }},
@@ -253,14 +253,40 @@ def _finalize(data, e, video_format, intelligence, universe=None):
     vid_hashtags = ["".join(ch for ch in str(h) if ch.isalnum()) for h in (seo.get("hashtags") or []) if str(h).strip()]
     vid_hashtags = [h for h in vid_hashtags if h][:3]
 
+    # WWE / AEW search pack: the real promotion and show this video is about,
+    # worked out from its superstar and headline (never a random brand)
+    ws, star = None, None
+    if not universe:
+        import wrestling_seo
+        from star_photo import find_star
+        star = find_star(str(data.get("featured_superstar", ""))) or find_star(e["title"]) or find_star(e["topic"])
+        if star:
+            last = star.split()[-1].lower()
+            if len(re.findall(rf"(?<![a-z]){re.escape(last)}(?![a-z])", script.lower())) < 4:
+                star = find_star(e["title"]) or find_star(e["topic"])  # only a star the video is really about
+        ws = wrestling_seo.build(star, f"{e['title']} {e['topic']}")
+        # The superstar's name is what fans search: lead the title with it when it fits
+        if star and not find_star(data["title"]):
+            longer = f"{star}: {data['title']}"
+            if len(longer) <= 70:
+                data["title"] = longer
+        print(f"🔎 SEO: {ws['brand']}{' / ' + ws['show'] if ws['show'] else ''}"
+              f"{' / ' + star if star else ''}")
+
     # The first ~150 characters show in search, so the keyword intro comes first
-    intro = data.get("description_intro") or f"{primary}: {e['title']} - the full story, broken down."
+    intro = data.get("description_intro") or f"{primary}: {data['title']} - the full story, broken down."
     if primary.lower() not in intro.lower():
         intro = f"{primary} - {intro}"
+    if star and star.lower() not in intro.lower():
+        intro = f"{star} ({ws['brand']}): {intro}"
     seo_block = ("📌 IN THIS VIDEO\n" + "\n".join(f"• {s}" for s in secondary[:6]) + "\n\n") if secondary else ""
 
-    hash_pool = vid_hashtags + ["WWE", "AEW", "Wrestling", "ProWrestling",
-                                e["promotion"].replace(" ", ""), e["show"].replace(" ", "")]
+    if ws:
+        # YouTube shows the first 3 hashtags above the title: star, promotion, show
+        hash_pool = ws["hashtags"] + vid_hashtags + ["ProWrestling", "Wrestling"]
+    else:
+        hash_pool = vid_hashtags + ["WWE", "AEW", "Wrestling", "ProWrestling",
+                                    e["promotion"].replace(" ", ""), e["show"].replace(" ", "")]
     seen_h, hashtags = set(), []
     for h in hash_pool:
         if h and h.lower() not in seen_h:
@@ -288,11 +314,12 @@ def _finalize(data, e, video_format, intelligence, universe=None):
                        "🔔 Subscribe for more honest wrestling breakdowns!")
 
     # Tags: primary keyword first, then the model's search phrases, then channel staples
-    tags = [primary] + [str(t) for t in data.get("tags", []) if t] + secondary
     if universe:
+        tags = [primary] + [str(t) for t in data.get("tags", []) if t] + secondary
         tags += ["ai wrestling", "fictional wrestling universe", e["promotion"].lower(), "pro wrestling", e["topic"].lower()[:30]]
     else:
-        tags += ["pro wrestling", "wrestling history", "wwe", "aew", e["topic"].lower()[:30], f"{e['show'].lower()} highlights"]
+        # Superstar + show first (what fans type), then the AI's phrases, then the brand staples
+        tags = [primary] + ws["tags"][:4] + [str(t) for t in data.get("tags", []) if t] + secondary + ws["tags"][4:]
     deduped, seen_t = [], set()
     for t in tags:
         k = " ".join(str(t).split()).lower()
@@ -300,6 +327,8 @@ def _finalize(data, e, video_format, intelligence, universe=None):
             deduped.append(" ".join(str(t).split())); seen_t.add(k)
     data["tags"] = deduped[:20]  # uploader's clean_tags keeps the total under YouTube's 500-char limit
     data["seo"] = {"primary_keyword": primary, "secondary_keywords": secondary, "hashtags": hashtags[:8]}
+    if ws:
+        data["seo"].update(brand=ws["brand"], show=ws["show"], star=star)
     data["search_query"] = data.get("search_query") or "wrestling ring fight"
 
     data["uniqueness"] = uniqueness_report(data)
