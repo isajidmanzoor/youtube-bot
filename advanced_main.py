@@ -219,6 +219,10 @@ def make_complete_video():
             if got:
                 logger.info(f"   Reused {len(got)} older clips for '{q}' (no fresh footage left)")
         logger.info(f"   {len(clips)} unique clips from {len(used_queries)} searches")
+        # NEVER upload a blank video: without fight footage the run stops here
+        # (the next run retries once Pexels / the fight library has clips)
+        if len(clips) < 3:
+            raise RuntimeError(f"Only {len(clips)} fight clips available - refusing to upload a blank video")
 
         logger.info("🎞️  Step 8/9: Building Video...")
         update_studio_dashboard("rendering")
