@@ -182,11 +182,10 @@ Return ONLY this exact JSON format:
 Give 8-10 scenes: one or two per section, in order, with times spread across 0:00-5:00.
 SCENES MUST MATCH THE VOICE: each "says" is copied word for word from the script, in script order,
 and each "visual" is a concrete thing a camera can film at that moment, never an abstract idea,
-and never the same visual twice. AT LEAST 6 scenes must be real FIGHT ACTION searches so the video
-feels like watching a live fight (e.g. "wrestlers grappling ring", "boxers exchange punches ring",
-"mma takedown cage", "wrestling match action", "fighter knockout punch", "referee counting boxing"),
-and the rest atmosphere ("arena crowd cheering", "stadium lights night", "fighters faceoff staredown",
-"coach cornerman talking"). Action first, atmosphere second."""
+and never the same visual twice. EVERY scene must be a real FIGHT ACTION search - two people
+fighting - so the whole video feels like watching a live fight (e.g. "wrestlers grappling ring",
+"boxers exchange punches ring", "mma takedown cage", "wrestling match action", "fighter knockout punch",
+"kickboxing fight", "judo throw match"). No crowds, arenas, gyms, scenery or people talking."""
 
 
 def _call_model(prompt: str, temperature: float = 0.92):

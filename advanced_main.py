@@ -111,27 +111,26 @@ def make_complete_video():
 
         logger.info("🎬 Step 7/9: Stock Clips...")
         update_studio_dashboard("researching_visuals")
+        # FIGHTS ONLY: the channel owner wants every shot to be fighting action,
+        # no crowds, gyms or scenery. Every search below shows two people fighting,
+        # and fetch(fights_only=True) drops any result whose title is not a fight.
+        from video_fetcher import FIGHT_WORDS
         query_pool = [
-            data.get("search_query", "wrestling ring fight"),
-            # Real fight / wrestling action (the core look of the channel)
-            "wrestling match ring", "wrestlers grappling", "wrestling training gym",
-            "boxing match ring", "boxers fighting ring", "mma fighters cage",
-            "mma training sparring", "kickboxing fight", "martial arts sparring",
-            "judo throw training", "freestyle wrestling athletes", "wrestling takedown",
-            "boxer heavy bag training", "boxing gloves closeup", "athlete taped fists",
-            "fighter warming up", "boxer sweat face", "intense fight training",
-            "muay thai fighters", "grappling mats training", "fighters faceoff staredown",
-            # Arena / show atmosphere
-            "arena crowd cheering", "stadium lights night", "concert arena spotlights",
-            "crowd fans excited", "arena entrance tunnel", "smoke lights stage",
-            "spotlight dark arena", "fans cheering stadium night",
-            # Athletes / strength
-            "muscular man gym training", "bodybuilder lifting weights", "athlete deadlift gym",
-            "strong man flexing muscles", "athlete running stadium", "crossfit athlete workout",
-            "boxer jumping rope", "athlete pushups gym", "fitness training intense",
-            "coach talking athlete", "referee boxing ring", "victory celebration athlete",
-            "championship belt closeup", "medal winner celebration", "team locker room",
+            "wrestling match ring", "wrestlers grappling", "wrestling takedown",
+            "freestyle wrestling match", "boxing match ring", "boxers fighting ring",
+            "boxing fight punches", "mma fighters cage", "mma fight", "mma sparring",
+            "kickboxing fight", "muay thai fight", "martial arts fight", "martial arts sparring",
+            "judo throw match", "jiu jitsu grappling", "karate fight", "taekwondo fight",
+            "street fight", "fighters punching", "knockout punch", "sumo wrestling",
+            "boxing sparring", "fight training sparring", "kung fu fight",
         ]
+        random.shuffle(query_pool)
+        _fight_q = iter(query_pool * 3)
+
+        def _fight_visual(v):
+            """The scene's own search when it is a fight, otherwise a fight search."""
+            v = str(v or "").strip()
+            return v if FIGHT_WORDS.search(v.lower().replace(" ", "-")) else next(_fight_q)
         # Each scene gets its own footage, searched for what the voice says in it,
         # and enough of it (~1 clip per 8s: faster cuts = live-fight energy)
         # that no shot repeats inside the video
@@ -144,7 +143,7 @@ def make_complete_video():
         def _fetch(q, n):
             used_queries.append(q)
             exclude = {os.path.basename(c)[7:-4] for c in clips}
-            got = fetch_pexels_videos(q, n, clip_dir, exclude_ids=exclude, fallback=None)
+            got = fetch_pexels_videos(q, n, clip_dir, exclude_ids=exclude, fallback=None, fights_only=True)
             clips.extend(got)
             return got
 
@@ -165,7 +164,7 @@ def make_complete_video():
                     last = star_name.split()[-1].lower()
                     named = [i for i, it in enumerate(timeline)
                              if last in f"{it['scene'].get('says', '')} {it['scene'].get('text_overlay', '')}".lower()]
-                    star_scenes = {0, *named[:3]}
+                    star_scenes = {0, *named[:1]}  # brief: the rest of the video is fights
                     logger.info(f"   Star in video: {star_name} (scenes {sorted(star_scenes)})")
             except Exception as se:
                 logger.info(f"   Star in video skipped: {se}")
@@ -191,7 +190,8 @@ def make_complete_video():
                     logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | AI: {vis[4:32]:28} | 1 clips")
                     continue
                 vis = "wrestling match action"
-            queries = [vis or scene.get("visual"), " ".join(str(vis or scene.get("visual") or "").split()[:2]), data.get("search_query")]
+            vis = _fight_visual(vis)
+            queries = [vis, next(_fight_q), next(_fight_q)]
             got = []
             for q in dict.fromkeys(x for x in queries if x):
                 if len(got) >= need:
@@ -201,7 +201,7 @@ def make_complete_video():
                 # Scene 0 opens on the star; later scenes cut to them after the action
                 got = [star_clip] + got if i == 0 else got[:1] + [star_clip] + got[1:]
             scene_clips[i] = got
-            logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {str(scene.get('visual') or '-')[:30]:30} | {len(got)} clips")
+            logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {vis[:30]:30} | {len(got)} clips")
         total_needed = max(8, int(dur / 8))
         for _ in range(6):
             if len(clips) >= total_needed:
@@ -214,12 +214,11 @@ def make_complete_video():
         for item in timeline:
             if len(clips) >= minimum:
                 break
-            q = item["scene"].get("visual") or data.get("search_query") or "wrestling ring"
-            if str(q).strip().lower().startswith("ai:"):
-                q = data.get("search_query") or "wrestling match action"
+            q = next(_fight_q)
             used_queries.append(q)
             exclude = {os.path.basename(c)[7:-4] for c in clips}
-            got = fetch_pexels_videos(q, min(5, minimum - len(clips)), clip_dir, exclude_ids=exclude, fallback=None, allow_reuse=True)
+            got = fetch_pexels_videos(q, min(5, minimum - len(clips)), clip_dir, exclude_ids=exclude, fallback=None,
+                                      allow_reuse=True, fights_only=True)
             clips.extend(got)
             if got:
                 logger.info(f"   Reused {len(got)} older clips for '{q}' (no fresh footage left)")

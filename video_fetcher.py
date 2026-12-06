@@ -6,11 +6,24 @@ import requests
 import os
 import time
 import random
+import re
 from config import PEXELS_API_KEY
+
+# Words in a Pexels video page slug (pexels.com/video/two-men-boxing-in-a-ring-123/)
+# that prove the clip really shows fighting, not a gym, a crowd or a sunset
+FIGHT_WORDS = re.compile(
+    r"box(ing|er|ers)\b|fight|wrestl|\bmma\b|kickbox|punch|martial|karate|judo|"
+    r"jiu-jitsu|jujitsu|grappl|sparr|muay-thai|combat|taekwondo|brawl|takedown|knockout|"
+    r"\bufc\b|self-defense|kung-fu|capoeira|sumo")
+
+
+def is_fight_clip(video: dict) -> bool:
+    return bool(FIGHT_WORDS.search(str(video.get("url", "")).lower()))
 
 
 def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str = "output/videos/clips", exclude_ids: set = None,
-                        fallback: str | None = "wrestling ring", allow_reuse: bool = False) -> list[str]:
+                        fallback: str | None = "wrestling ring", allow_reuse: bool = False,
+                        fights_only: bool = False) -> list[str]:
     """
     Pexels API se stock video clips download karo.
     Clips used in any past video (or in exclude_ids) are skipped.
@@ -46,7 +59,7 @@ def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str =
         # empty for specific searches, which used to drop every video onto the
         # same generic fallback footage.
         videos, total = [], None
-        while params["page"] <= 4:
+        while params["page"] <= (6 if fights_only else 4):
             response = requests.get(
                 "https://api.pexels.com/videos/search",
                 headers=headers,
@@ -56,7 +69,8 @@ def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str =
             response.raise_for_status()
             data = response.json()
             page_videos = data.get("videos", [])
-            videos += page_videos
+            # fights_only: keep only clips whose page title shows actual fighting
+            videos += [v for v in page_videos if is_fight_clip(v)] if fights_only else page_videos
             total = data.get("total_results", total)
             fresh = sum(1 for v in videos if str(v.get("id")) not in used_ids)
             if fresh >= num_clips or not page_videos or (total is not None and params["page"] * params["per_page"] >= total):
@@ -72,7 +86,8 @@ def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str =
         if not any(str(v.get("id")) not in used_ids for v in videos):
             if fallback:
                 print(f"⚠️  Pexels: No fresh results for '{search_query}', trying '{fallback}'...")
-                return fetch_pexels_videos(fallback, num_clips, output_dir, exclude_ids, fallback=None)
+                return fetch_pexels_videos(fallback, num_clips, output_dir, exclude_ids, fallback=None,
+                                           fights_only=fights_only)
             print(f"⚠️  Pexels: No fresh results for '{search_query}'")
             return []
 
