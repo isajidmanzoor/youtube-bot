@@ -115,14 +115,14 @@ def make_complete_video():
         # no crowds, gyms or scenery. Every search below shows two people fighting,
         # and fetch(fights_only=True) drops any result whose title is not a fight.
         from video_fetcher import FIGHT_WORDS
+        # Wrestling and UFC/MMA only
         query_pool = [
             "wrestling match ring", "wrestlers grappling", "wrestling takedown",
-            "freestyle wrestling match", "boxing match ring", "boxers fighting ring",
-            "boxing fight punches", "mma fighters cage", "mma fight", "mma sparring",
-            "kickboxing fight", "muay thai fight", "martial arts fight", "martial arts sparring",
-            "judo throw match", "jiu jitsu grappling", "karate fight", "taekwondo fight",
-            "street fight", "fighters punching", "knockout punch", "sumo wrestling",
-            "boxing sparring", "fight training sparring", "kung fu fight",
+            "freestyle wrestling match", "wrestling match", "wrestlers fighting",
+            "wrestling slam", "pro wrestling ring", "greco roman wrestling",
+            "mma fighters cage", "mma fight", "mma sparring", "ufc fight",
+            "mma takedown", "mma ground and pound", "mixed martial arts fight",
+            "cage fight", "jiu jitsu grappling", "mma submission", "octagon fight",
         ]
         random.shuffle(query_pool)
         _fight_q = iter(query_pool * 3)

@@ -11,14 +11,17 @@ from config import PEXELS_API_KEY
 
 # Words in a Pexels video page slug (pexels.com/video/two-men-boxing-in-a-ring-123/)
 # that prove the clip really shows fighting, not a gym, a crowd or a sunset
+# Channel owner: WRESTLING and UFC/MMA fights only (no boxing, karate, sumo...)
 FIGHT_WORDS = re.compile(
-    r"box(ing|er|ers)\b|fight|wrestl|\bmma\b|kickbox|punch|martial|karate|judo|"
-    r"jiu-jitsu|jujitsu|grappl|sparr|muay-thai|combat|taekwondo|brawl|takedown|knockout|"
-    r"\bufc\b|self-defense|kung-fu|capoeira|sumo")
+    r"wrestl|\bmma\b|\bufc\b|mixed-martial|grappl|takedown|jiu-jitsu|jujitsu|"
+    r"octagon|cage-fight|submission|chokehold|body-slam|suplex")
+NOT_FIGHT = re.compile(r"sumo|arm-wrestl|thumb-wrestl|box(ing|er)|"
+                       r"(?<![a-z])(toys?|pupp(y|ies)|dogs?|cats?|kids?|child|children|cartoon)(?![a-z])")
 
 
 def is_fight_clip(video: dict) -> bool:
-    return bool(FIGHT_WORDS.search(str(video.get("url", "")).lower()))
+    url = str(video.get("url", "")).lower()
+    return bool(FIGHT_WORDS.search(url)) and not NOT_FIGHT.search(url)
 
 
 def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str = "output/videos/clips", exclude_ids: set = None,
