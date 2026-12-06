@@ -137,6 +137,7 @@ def build_advanced_video(
     timeline: list = None,
     scene_clips: dict = None,
     watch_next: str = None,
+    star_card: dict = None,
 ) -> str | None:
     """Build video with real zoom effects and scene-based editing.
 
@@ -298,6 +299,33 @@ def build_advanced_video(
                     overlay = _try_text(text, 40, color, dur, ("center", 55), start_t)
                     if overlay:
                         layers.append(overlay)
+
+        # 2b. Featured superstar: picture-in-picture card over the fight footage
+        #     (the fights keep playing full screen behind it)
+        if star_card and star_card.get("photo"):
+            try:
+                from PIL import Image, ImageOps
+                from moviepy.editor import ImageClip as _IC
+                im = Image.open(star_card["photo"]).convert("RGB")
+                ch = 420
+                im = im.resize((max(1, int(im.width * ch / im.height)), ch))
+                if im.width > 380:
+                    im = im.crop(((im.width - 380) // 2, 0, (im.width - 380) // 2 + 380, ch))
+                im = ImageOps.expand(im, border=6, fill=(255, 212, 0))
+                card_path = os.path.splitext(star_card["photo"])[0] + "_card.png"
+                im.save(card_path)
+                cx, cy = VIDEO_WIDTH - im.width - 40, 120
+                for st, d in star_card.get("windows", []):
+                    if st + d >= total_dur:
+                        continue
+                    layers.append(_IC(card_path).set_duration(d).set_start(st)
+                                  .set_position((cx, cy)).crossfadein(0.3).crossfadeout(0.3))
+                    nm = _try_text(str(star_card.get("name", "")).upper(), 34, "white", d,
+                                   (cx, cy + im.height + 8), st)
+                    if nm:
+                        layers.append(nm)
+            except Exception as _se:
+                print(f"⚠️  Star card skipped: {_se}")
 
         # 3. Persistent watermark + fight-night corner bug
         wm = _try_text("Fan Commentary", 28, "white", total_dur, (30, 30), 0)

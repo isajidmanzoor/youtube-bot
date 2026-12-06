@@ -147,34 +147,33 @@ def make_complete_video():
             clips.extend(got)
             return got
 
-        # The featured superstar appears IN the video too: their licensed photo becomes
-        # a broadcast shot in the opening scene and in up to 3 scenes that name them.
+        # The featured superstar appears IN the video as a picture-in-picture card
+        # ON TOP of the fight footage (every scene stays wrestling/UFC action):
+        # in the opening and in up to 2 scenes that name them.
         star_name, star_photo, star_credit, star_clip = None, None, None, None
-        star_scenes = set()
+        star_card = None
         if not bd.get("universe"):
             try:
-                from star_photo import pick_star_photo, make_star_clip
+                from star_photo import pick_star_photo
                 star_name, star_photo, star_credit = pick_star_photo(
                     featured=data.get("featured_superstar", ""), thumbnail_text=data.get("thumbnail_text", ""),
                     title=title, topic=topic, script=data.get("script", ""),
                     promotion=(data.get("elements") or {}).get("promotion", ""))
                 if star_photo:
-                    star_clip = make_star_clip(star_photo, os.path.join(clip_dir, "star_feature.mp4"))
-                if star_clip:
                     last = star_name.split()[-1].lower()
                     named = [i for i, it in enumerate(timeline)
-                             if last in f"{it['scene'].get('says', '')} {it['scene'].get('text_overlay', '')}".lower()]
-                    star_scenes = {0, *named[:1]}  # brief: the rest of the video is fights
-                    logger.info(f"   Star in video: {star_name} (scenes {sorted(star_scenes)})")
+                             if i and last in f"{it['scene'].get('says', '')} {it['scene'].get('text_overlay', '')}".lower()]
+                    windows = [(3.0, 6.0)] + [(float(timeline[i]["start"]) + 1.0, 5.0) for i in named[:2]]
+                    star_card = {"photo": star_photo, "name": star_name, "windows": windows}
+                    logger.info(f"   Star in video: {star_name} (card over fights at "
+                                f"{', '.join(f'{s:.0f}s' for s, _ in windows)})")
             except Exception as se:
                 logger.info(f"   Star in video skipped: {se}")
-                star_clip = None
+                star_card = None
 
         for i, item in enumerate(timeline):
             scene = item["scene"]
             need = max(1, math.ceil((item["end"] - item["start"]) / 8))
-            if star_clip and i in star_scenes:
-                need = max(1, need - 1)
             vis = str(scene.get("visual") or "")
             # Universe episodes: "AI: ..." scenes become AI-generated motion shots of our roster
             if bd.get("universe") and vis.strip().lower().startswith("ai:"):
@@ -197,9 +196,6 @@ def make_complete_video():
                 if len(got) >= need:
                     break
                 got += _fetch(q, need - len(got))
-            if star_clip and i in star_scenes:
-                # Scene 0 opens on the star; later scenes cut to them after the action
-                got = [star_clip] + got if i == 0 else got[:1] + [star_clip] + got[1:]
             scene_clips[i] = got
             logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {vis[:30]:30} | {len(got)} clips")
         total_needed = max(8, int(dur / 8))
@@ -246,6 +242,7 @@ def make_complete_video():
             timeline=timeline,
             scene_clips=scene_clips,
             watch_next=watch_next_title,
+            star_card=star_card,
         )
         if not video_path: raise RuntimeError("Video build failed")
 
@@ -304,7 +301,7 @@ def make_complete_video():
                 star_photo = None
         elif star_photo and star_credit:
             # Same star as in the video (picked in step 7); credit covers video + thumbnail
-            data["description"] = data["description"].rstrip() + f"\n\n📷 Photo of {star_name} ({'in video and thumbnail' if star_clip else 'thumbnail'}): " \
+            data["description"] = data["description"].rstrip() + f"\n\n📷 Photo of {star_name} ({'in video and thumbnail' if star_card else 'thumbnail'}): " \
                 + star_credit.split(": ", 1)[-1]
             logger.info(f"   Star photo: {star_name}")
         else:
