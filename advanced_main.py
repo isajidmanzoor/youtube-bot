@@ -190,14 +190,28 @@ def make_complete_video():
                     continue
                 vis = "wrestling match action"
             vis = _fight_visual(vis)
-            queries = [vis, next(_fight_q), next(_fight_q)]
             got = []
+            # WWE-style arena ring shot (AI, original unnamed wrestlers, legal
+            # alternative to real WWE highlights) opens every scene
+            if not bd.get("universe"):
+                try:
+                    from ring_shots import make_ring_shot
+                    hint = f"{scene.get('says', '')} {scene.get('text_overlay', '')} {scene.get('visual', '')}"
+                    rs = make_ring_shot(clip_dir, i, hint=hint)
+                except Exception as re_:
+                    logger.info(f"   Ring shot error: {re_}")
+                    rs = None
+                if rs:
+                    clips.append(rs)
+                    got.append(rs)
+            queries = [vis, next(_fight_q), next(_fight_q)]
             for q in dict.fromkeys(x for x in queries if x):
                 if len(got) >= need:
                     break
                 got += _fetch(q, need - len(got))
             scene_clips[i] = got
-            logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {vis[:30]:30} | {len(got)} clips")
+            n_ring = sum(1 for c in got if os.path.basename(c).startswith("ring_"))
+            logger.info(f"   {item['start']:6.1f}s {str(scene.get('scene') or '?')[:24]:24} | {vis[:30]:30} | {len(got)} clips ({n_ring} ring shot)")
         total_needed = max(8, int(dur / 8))
         for _ in range(6):
             if len(clips) >= total_needed:
@@ -310,6 +324,9 @@ def make_complete_video():
             logger.info(f"   Star photo: {star_name}")
         else:
             star_photo = None
+        if any(os.path.basename(c).startswith("ring_") for c in clips):
+            data["description"] = data["description"].rstrip() + \
+                "\n\n🎨 Ring action shots are AI-generated illustrations of original, fictional wrestlers (not real footage, not real people)."
         thumb = generate_advanced_thumbnail(data.get("thumbnail_text") or title, run_id, THUMBS_DIR, force_palette=palette,
                                             gender=persona_gender, bg_image=frame, bg_query=data.get("search_query"),
                                             format_key=(data.get("format") or {}).get("key"), topic=topic,
