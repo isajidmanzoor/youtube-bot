@@ -8,7 +8,15 @@
 import os
 import random
 import re
+import shutil
+import time
 import urllib.parse
+
+# Every good ring shot is kept on the runner and reused when the free image
+# services are down, so videos never lose their arena shots
+_DATA_DIR = os.environ.get("YT_BOT_DATA_DIR") or os.path.expanduser("~/youtube_bot_data")
+RING_LIBRARY = os.path.join(_DATA_DIR, "ring_shots")
+LIBRARY_MAX = 120
 
 # Big-show look: squared ring, ramp, Titantron, pyro, packed arena
 ARENA = ("cinematic professional wrestling broadcast photograph, huge sold-out arena at night, "
@@ -61,33 +69,154 @@ def next_action(hint: str = "") -> str:
     return a
 
 
-def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> str | None:
-    """One AI arena ring action shot as an mp4 motion clip, or None."""
+_pollinations_down = False  # 402/429 twice: stop asking this run
+
+
+def _gen_pollinations(prompt: str) -> bytes | None:
+    """Pollinations image bytes, trying smaller free-tier sizes before giving up."""
+    global _pollinations_down
+    if _pollinations_down:
+        return None
+    import requests
+    strikes = 0
+    for w, h in [(1920, 1080), (1280, 720), (1024, 576)]:
+        url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt[:900])
+               + f"?width={w}&height={h}&nologo=true&seed={random.randint(1, 999999)}")
+        try:
+            r = requests.get(url, timeout=120, headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code in (402, 429):
+                print(f"⚠️  Pollinations {r.status_code} at {w}x{h}, trying smaller...")
+                strikes += 1
+                if strikes >= 2:
+                    _pollinations_down = True
+                    print("⚠️  Pollinations paywalled/limited: skipping it for the rest of this run")
+                    return None
+                time.sleep(3)
+                continue
+            r.raise_for_status()
+            if len(r.content) > 20000:
+                return r.content
+        except Exception as e:
+            print(f"⚠️  Pollinations failed at {w}x{h}: {e}")
+    return None
+
+
+_horde_strikes = 0  # two misses: the queue is too slow today, stop waiting on it
+
+
+def _gen_aihorde(prompt: str, wait_s: int = 150) -> bytes | None:
+    """AI Horde (aihorde.net): free community image cluster, anonymous key.
+    Slower (a queue), so it is the fallback, with a hard wait limit."""
+    global _horde_strikes
+    if _horde_strikes >= 2:
+        return None
+    import requests
     try:
-        import requests
+        headers = {"apikey": "0000000000", "Client-Agent": "wrestling-ring-shots:1.0:anonymous"}
+        sub = requests.post("https://aihorde.net/api/v2/generate/async", timeout=30, headers=headers,
+                            json={"prompt": prompt[:900], "nsfw": False, "censor_nsfw": True,
+                                  "params": {"width": 1024, "height": 576, "steps": 24, "n": 1}})
+        sub.raise_for_status()
+        job = sub.json().get("id")
+        if not job:
+            return None
+        t0 = time.time()
+        while time.time() - t0 < wait_s:
+            time.sleep(8)
+            chk = requests.get(f"https://aihorde.net/api/v2/generate/check/{job}", timeout=30, headers=headers).json()
+            if chk.get("done"):
+                break
+            if chk.get("faulted") or not (chk.get("is_possible", True)):
+                return None
+        else:
+            requests.delete(f"https://aihorde.net/api/v2/generate/status/{job}", timeout=30, headers=headers)
+            _horde_strikes += 1
+            print(f"⚠️  AI Horde queue too slow (> {wait_s}s), gave up"
+                  + (" - skipping it for the rest of this run" if _horde_strikes >= 2 else ""))
+            return None
+        st = requests.get(f"https://aihorde.net/api/v2/generate/status/{job}", timeout=30, headers=headers).json()
+        gens = st.get("generations") or []
+        if not gens:
+            return None
+        img = gens[0].get("img", "")
+        if img.startswith("http"):
+            r = requests.get(img, timeout=60)
+            r.raise_for_status()
+            data = r.content
+        else:
+            import base64
+            data = base64.b64decode(img)
+        return data if len(data) > 20000 else None
+    except Exception as e:
+        print(f"⚠️  AI Horde failed: {e}")
+        return None
+
+
+def _save_to_library(img_path: str):
+    try:
+        os.makedirs(RING_LIBRARY, exist_ok=True)
+        dst = os.path.join(RING_LIBRARY, f"ring_{int(time.time())}_{random.randint(100, 999)}.jpg")
+        shutil.copy2(img_path, dst)
+        files = sorted((os.path.join(RING_LIBRARY, f) for f in os.listdir(RING_LIBRARY)), key=os.path.getmtime)
+        for old in files[:max(0, len(files) - LIBRARY_MAX)]:
+            os.remove(old)
+    except Exception as e:
+        print(f"⚠️  Ring library save failed: {e}")
+
+
+_lib_used = []
+
+
+def _library_image(img_path: str) -> bool:
+    """Least-recently-used ring shot from earlier runs (never twice in one video)."""
+    try:
+        files = [os.path.join(RING_LIBRARY, f) for f in os.listdir(RING_LIBRARY) if f.endswith(".jpg")]
+    except Exception:
+        return False
+    files = [p for p in files if p not in _lib_used]
+    if not files:
+        return False
+    files.sort(key=os.path.getmtime)
+    src = files[0]
+    try:
+        shutil.copy2(src, img_path)
+        os.utime(src, None)  # mark as just used
+        _lib_used.append(src)
+        print(f"♻️  Ring shot from library: {os.path.basename(src)}")
+        return True
+    except Exception:
+        return False
+
+
+def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> str | None:
+    """One AI arena ring action shot as an mp4 motion clip, or None.
+    Image comes from Pollinations, then AI Horde (both free), then the local
+    library of earlier ring shots, so a paywalled service never blanks it."""
+    try:
         os.makedirs(out_dir, exist_ok=True)
         img_path = os.path.join(out_dir, f"ring_{idx}.jpg")
         clip_path = os.path.join(out_dir, f"ring_{idx}.mp4")
         action = next_action(hint)
         prompt = f"{ARENA}, {PEOPLE}, {action}, {SUFFIX}"
-        url = ("https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt[:900])
-               + f"?width=1920&height=1080&nologo=true&seed={random.randint(1, 999999)}")
-        r = requests.get(url, timeout=120, headers={"User-Agent": "Mozilla/5.0"})
-        r.raise_for_status()
-        if len(r.content) < 20000:
-            raise RuntimeError("image too small")
-        with open(img_path, "wb") as f:
-            f.write(r.content)
-        try:  # trim the free-tier strip, keep 16:9
-            from PIL import Image
-            im = Image.open(img_path).convert("RGB")
-            w, h = im.size
-            nh = int(h * 0.94)
-            nw = int(nh * 16 / 9)
-            left = max(0, (w - nw) // 2)
-            im.crop((left, 0, min(w, left + nw), nh)).resize((1920, 1080)).save(img_path, quality=92)
-        except Exception:
-            pass
+
+        data = _gen_pollinations(prompt) or _gen_aihorde(prompt)
+        if data:
+            with open(img_path, "wb") as f:
+                f.write(data)
+            try:  # trim the free-tier strip, keep 16:9 at full HD
+                from PIL import Image
+                im = Image.open(img_path).convert("RGB")
+                w, h = im.size
+                nh = int(h * 0.94)
+                nw = int(nh * 16 / 9)
+                left = max(0, (w - nw) // 2)
+                im.crop((left, 0, min(w, left + nw), nh)).resize((1920, 1080)).save(img_path, quality=92)
+            except Exception:
+                pass
+            _save_to_library(img_path)
+        elif not _library_image(img_path):
+            print("⚠️  Ring shot skipped: no image service and empty library")
+            return None
 
         from moviepy.editor import ImageClip
         clip = ImageClip(img_path).set_duration(duration)
