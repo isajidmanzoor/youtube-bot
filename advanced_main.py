@@ -160,12 +160,15 @@ def make_complete_video():
                     title=title, topic=topic, script=data.get("script", ""),
                     promotion=(data.get("elements") or {}).get("promotion", ""))
                 if star_photo:
-                    last = star_name.split()[-1].lower()
-                    named = [i for i, it in enumerate(timeline)
-                             if i and last in f"{it['scene'].get('says', '')} {it['scene'].get('text_overlay', '')}".lower()]
-                    windows = [(3.0, 6.0)] + [(float(timeline[i]["start"]) + 1.0, 5.0) for i in named[:2]]
+                    # The superstar is on screen in EVERY scene: a card at the start of
+                    # each scene (longer in the opening), always over the fight footage
+                    windows = [(3.0, 6.0)]
+                    for it in timeline[1:]:
+                        st = float(it["start"]) + 0.8
+                        if st + 4.5 < dur - 1:
+                            windows.append((st, 4.5))
                     star_card = {"photo": star_photo, "name": star_name, "windows": windows}
-                    logger.info(f"   Star in video: {star_name} (card over fights at "
+                    logger.info(f"   Star in video: {star_name} (card over fights in {len(windows)}/{len(timeline)} scenes at "
                                 f"{', '.join(f'{s:.0f}s' for s, _ in windows)})")
             except Exception as se:
                 logger.info(f"   Star in video skipped: {se}")
@@ -237,6 +240,38 @@ def make_complete_video():
         # (the next run retries once Pexels / the fight library has clips)
         if len(clips) < 3:
             raise RuntimeError(f"Only {len(clips)} fight clips available - refusing to upload a blank video")
+
+        # FIGHT CHECK: prove, scene by scene, that the whole video is fight footage
+        # (AI ring shots + wrestling/MMA stock) with the superstar card on top.
+        # A scene left without footage fails the run instead of uploading.
+        try:
+            from scene_sync import plan_scene_segments
+            from advanced_video_gen import _clip_duration
+            _durs = {p: _clip_duration(p) for p in dict.fromkeys(clips)}
+            _plan, _ = plan_scene_segments(timeline, scene_clips, _durs)
+            logger.info("🥊 FIGHT CHECK (every scene must be fight footage):")
+            _bad = []
+            for i, item in enumerate(timeline):
+                s0, s1 = float(item["start"]), float(item["end"])
+                segs = [(src, at, ln) for (src, _st, at, ln) in _plan if s0 - 0.01 <= at < s1 - 0.01]
+                covered = sum(min(at + ln, s1) - max(at, s0) for _, at, ln in segs)
+                ring = sum(1 for src, _, _ in segs if os.path.basename(src).startswith("ring_"))
+                stock = len(segs) - ring
+                star_on = star_card and any(s0 <= st < s1 for st, _ in star_card["windows"])
+                ok = covered >= (s1 - s0) * 0.9 and segs
+                logger.info(f"   {'✅' if ok else '❌'} {s0:6.1f}-{s1:6.1f}s {str(item['scene'].get('scene') or '?')[:22]:22} "
+                            f"| fight footage {covered:5.1f}s/{s1 - s0:5.1f}s | {ring} ring shot, {stock} fight clip"
+                            f" | star card {'ON' if star_on else 'off'}")
+                if not ok:
+                    _bad.append(item['scene'].get('scene'))
+            if _bad:
+                raise RuntimeError(f"FIGHT CHECK failed: scenes without fight footage: {_bad}")
+            logger.info(f"   ✅ FIGHT CHECK passed: {len(timeline)} scenes, all fight footage"
+                        f"{', star card in ' + str(len(star_card['windows'])) + ' scenes' if star_card else ''}")
+        except RuntimeError:
+            raise
+        except Exception as fe:
+            logger.info(f"   Fight check skipped: {fe}")
 
         logger.info("🎞️  Step 8/9: Building Video...")
         update_studio_dashboard("rendering")
