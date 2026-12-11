@@ -722,14 +722,14 @@ def generate_advanced_thumbnail(title: str, filename: str, output_dir: str = "ou
     try:
         # ── Background: the video's own frame, else a stock photo ──
         bg_queries = [
-            "wrestling ring dark arena", "boxing ring spotlight dark",
+            "wrestling ring dark arena", "wrestling match action",
             "arena crowd lights night", "stadium floodlights dramatic",
-            "mma cage dark lighting", "boxing gloves dark background",
-            "wrestlers fighting action", "muscular athlete dramatic light",
-            "smoke stage red light", "spotlight dark stage",
-            "championship belt dark", "fighter silhouette gym",
-            "arena entrance tunnel lights", "crowd cheering concert night",
-            "dark abstract particles", "red neon smoke dark",
+            "mma cage dark lighting", "mma octagon fight",
+            "wrestlers fighting action", "mma fighters grappling cage",
+            "wrestlers grappling ring", "ufc octagon dark arena",
+            "championship belt dark", "mma takedown fight",
+            "arena entrance tunnel lights", "wrestling takedown match",
+            "cage fight action", "mma ground fight",
         ]
         style_query = pick_fresh("thumb_bg_query", bg_queries)
         from_frame = bool(bg_image and os.path.exists(bg_image))

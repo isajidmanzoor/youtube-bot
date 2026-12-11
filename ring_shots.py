@@ -22,10 +22,21 @@ LIBRARY_MAX = 120
 ARENA = ("cinematic professional wrestling broadcast photograph, huge sold-out arena at night, "
          "squared ring with red white and blue ropes, giant LED screen and entrance ramp in the "
          "background, dramatic spotlights, pyro sparks, flashing fan phone cameras")
+# Modern mega-show look (AEW-style, no brand shown): black-and-gold ring, stadium stage
+ARENA_ALT = ("cinematic professional wrestling broadcast photograph, modern wrestling mega-show "
+             "in a packed stadium at night, squared ring with black and gold ropes, enormous "
+             "curved LED stage and golden pyro fountains, dramatic haze, confetti in the air")
+# MMA look (UFC-style, no brand shown): dark arena, black octagon cage
+ARENA_MMA = ("cinematic mixed martial arts broadcast photograph, dark packed arena, black "
+             "octagon cage with padded fence, bright white light cone over the bare canvas, "
+             "dramatic haze, flashing fan phone cameras in the dark")
 # Original characters only; faces away from camera or blurred by motion so no
 # real person is ever depicted
 PEOPLE = ("two original fictional pro wrestlers with generic looks, no real person, "
           "faces turned away from camera or hidden by motion blur")
+PEOPLE_MMA = ("two original fictional mixed martial arts fighters in plain unbranded shorts "
+              "and fight gloves, generic looks, no real person, faces turned away from camera "
+              "or hidden by motion blur")
 SUFFIX = "hyper detailed, explosive dynamic action, hard-camera angle, photorealistic, 16:9"
 
 ACTIONS = [
@@ -51,22 +62,58 @@ ACTIONS = [
     "a brawl spilling through the crowd barricade at ringside",
 ]
 
+ACTIONS_MMA = [
+    "a flying knee connecting in mid-air inside the octagon",
+    "a double-leg takedown slamming the opponent onto the canvas",
+    "ground and pound from full mount near the cage fence",
+    "an armbar locked in on the canvas, the opponent reaching out to tap",
+    "a spinning head kick, sweat spraying under the lights",
+    "both fighters pressed against the cage fence battling for position",
+    "a rear naked choke sunk in at the center of the octagon",
+    "a huge counter punch landing, the opponent falling backwards",
+    "a fighter jumping onto the top of the cage, arms raised to the roaring crowd",
+    "the referee diving in to wave off the fight as one fighter walks away victorious",
+    "a superman punch launched off the cage fence",
+    "a guillotine choke locked as the opponent shoots for a takedown",
+]
+
 _used = []
 
 
-def next_action(hint: str = "") -> str:
+def next_action(hint: str = "", actions: list = None) -> str:
     """An action that fits the scene text when one does, else the next unused one."""
+    actions = actions or ACTIONS
     low = str(hint or "").lower()
-    for a in ACTIONS:
+    for a in actions:
         key = a.split(",")[0]
         words = [w for w in re.findall(r"[a-z]+", key) if len(w) > 4]
         if a not in _used and any(w in low for w in words):
             _used.append(a)
             return a
-    pool = [a for a in ACTIONS if a not in _used] or ACTIONS
+    pool = [a for a in actions if a not in _used] or actions
     a = random.choice(pool)
     _used.append(a)
     return a
+
+
+def _build_prompt(hint: str = "") -> tuple[str, str]:
+    """Scene text picks the style (UFC octagon / AEW-style stadium / classic arena),
+    otherwise the styles rotate so videos mix all three looks."""
+    low = str(hint or "").lower()
+    if re.search(r"\bmma\b|\bufc\b|octagon|cage fight|ground and pound", low):
+        style = "mma"
+    elif re.search(r"\baew\b|dynamite|collision|all in|all out|revolution", low):
+        style = "alt"
+    else:
+        style = random.choice(["wwe", "wwe", "alt", "mma"])
+    if style == "mma":
+        arena, people, actions = ARENA_MMA, PEOPLE_MMA, ACTIONS_MMA
+    elif style == "alt":
+        arena, people, actions = ARENA_ALT, PEOPLE, ACTIONS
+    else:
+        arena, people, actions = ARENA, PEOPLE, ACTIONS
+    action = next_action(hint, actions)
+    return f"{arena}, {people}, {action}, {SUFFIX}", action
 
 
 _pollinations_down = False  # 402/429 twice: stop asking this run
@@ -215,8 +262,7 @@ def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> 
         os.makedirs(out_dir, exist_ok=True)
         img_path = os.path.join(out_dir, f"ring_{idx}.jpg")
         clip_path = os.path.join(out_dir, f"ring_{idx}.mp4")
-        action = next_action(hint)
-        prompt = f"{ARENA}, {PEOPLE}, {action}, {SUFFIX}"
+        prompt, action = _build_prompt(hint)
 
         data = _gen_pollinations(prompt) or _gen_aihorde(prompt)
         if data:
@@ -259,8 +305,7 @@ def seed_library_start(n: int = 2):
     """Fire-and-forget AI Horde jobs; a daemon thread saves them as they finish."""
     import requests
     for _ in range(n):
-        action = next_action()
-        prompt = f"{ARENA}, {PEOPLE}, {action}, {SUFFIX}"
+        prompt, action = _build_prompt()
         try:
             sub = requests.post("https://aihorde.net/api/v2/generate/async", timeout=30,
                                 headers=_HORDE_HEADERS,

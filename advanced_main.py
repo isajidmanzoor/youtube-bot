@@ -452,8 +452,11 @@ def make_complete_video():
     return result
 
 def _thumbnail_frame(clip_paths, out_path):
-    """Save a sharp frame (from 40% into the first usable clip) for the thumbnail background."""
-    for path in clip_paths[:3]:
+    """Save a sharp fight frame for the thumbnail background. A random pick from the
+    first scenes, so thumbnails rotate between ring shots, wrestling and UFC clips."""
+    candidates = list(clip_paths[:8])
+    random.shuffle(candidates)
+    for path in candidates[:3]:
         try:
             from moviepy.editor import VideoFileClip
             vc = VideoFileClip(path, audio=False)
