@@ -247,13 +247,16 @@ def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> 
 
 # ---- Library seeding -------------------------------------------------------
 # The AI Horde anonymous queue is slow (often 10-30 min), too slow to wait on
-# per scene. So jobs are submitted just before the long video render and
-# collected after it: the results land in the library for FUTURE videos.
+# per scene. So jobs are submitted just before the long video render, and a
+# daemon thread polls DURING the render (Horde deletes finished results after
+# ~20 min, so waiting until the render ends would lose them). The images land
+# in the library for FUTURE videos.
 _seed_jobs = []
+_seed_saved = 0
 
 
 def seed_library_start(n: int = 2):
-    """Fire-and-forget AI Horde jobs; collect with seed_library_collect()."""
+    """Fire-and-forget AI Horde jobs; a daemon thread saves them as they finish."""
     import requests
     for _ in range(n):
         action = next_action()
@@ -273,41 +276,61 @@ def seed_library_start(n: int = 2):
             print(f"!  Horde seed submit failed: {e}")
             break
     if _seed_jobs:
+        import threading
+        threading.Thread(target=_seed_watch, daemon=True).start()
         print(f"*  {len(_seed_jobs)} AI Horde seed job(s) queued for the ring-shot library")
 
 
-def seed_library_collect():
-    """After the render: save finished seed jobs to the library, cancel the rest."""
+def _seed_watch(max_wait_s: int = 45 * 60):
+    """Poll the seed jobs every minute and save each one the moment it is done."""
+    global _seed_saved
     import requests
-    done = 0
-    for job in _seed_jobs:
+    pending = list(_seed_jobs)
+    deadline = time.time() + max_wait_s
+    while pending and time.time() < deadline:
+        time.sleep(60)
+        for job in list(pending):
+            try:
+                chk = requests.get(f"https://aihorde.net/api/v2/generate/check/{job}",
+                                   timeout=30, headers=_HORDE_HEADERS).json()
+                if chk.get("faulted") or not chk.get("is_possible", True):
+                    pending.remove(job)
+                    continue
+                if not chk.get("done"):
+                    continue
+                st = requests.get(f"https://aihorde.net/api/v2/generate/status/{job}",
+                                  timeout=30, headers=_HORDE_HEADERS).json()
+                gens = st.get("generations") or []
+                img = gens[0].get("img", "") if gens else ""
+                data = None
+                if img.startswith("http"):
+                    r = requests.get(img, timeout=60)
+                    if r.ok:
+                        data = r.content
+                elif img:
+                    import base64
+                    data = base64.b64decode(img)
+                if data and len(data) > 8000:
+                    tmp = os.path.join(_DATA_DIR, f"seed_{job[:8]}.jpg")
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    _finish_image(tmp)
+                    _save_to_library(tmp)
+                    os.remove(tmp)
+                    _seed_saved += 1
+                pending.remove(job)
+            except Exception:
+                pass  # transient network error: try again next minute
+    for job in pending:  # give up on what never finished
         try:
-            st = requests.get(f"https://aihorde.net/api/v2/generate/status/{job}",
-                              timeout=30, headers=_HORDE_HEADERS).json()
-            if not st.get("done"):
-                requests.delete(f"https://aihorde.net/api/v2/generate/status/{job}",
-                                timeout=30, headers=_HORDE_HEADERS)
-                continue
-            gens = st.get("generations") or []
-            img = gens[0].get("img", "") if gens else ""
-            data = None
-            if img.startswith("http"):
-                r = requests.get(img, timeout=60)
-                if r.ok:
-                    data = r.content
-            elif img:
-                import base64
-                data = base64.b64decode(img)
-            if data and len(data) > 8000:
-                tmp = os.path.join(_DATA_DIR, f"seed_{job[:8]}.jpg")
-                with open(tmp, "wb") as f:
-                    f.write(data)
-                _finish_image(tmp)
-                _save_to_library(tmp)
-                os.remove(tmp)
-                done += 1
-        except Exception as e:
-            print(f"!  Horde seed collect failed: {e}")
+            requests.delete(f"https://aihorde.net/api/v2/generate/status/{job}",
+                            timeout=30, headers=_HORDE_HEADERS)
+        except Exception:
+            pass
+
+
+def seed_library_collect():
+    """After the render: report what the watcher thread banked."""
     _seed_jobs.clear()
-    if done:
-        print(f"*  {done} AI Horde ring shot(s) added to the library for future videos")
+    if _seed_saved:
+        print(f"*  {_seed_saved} AI Horde ring shot(s) added to the library for future videos")
