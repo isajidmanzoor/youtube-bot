@@ -218,8 +218,14 @@ def _save_to_library(img_path: str):
 _lib_used = []
 
 
+LIB_PER_VIDEO = 4  # more would repeat the same shots video after video
+
+
 def _library_image(img_path: str) -> bool:
-    """Least-recently-used ring shot from earlier runs (never twice in one video)."""
+    """Least-recently-used ring shot from earlier runs (never twice in one video,
+    and at most LIB_PER_VIDEO per video so videos do not look alike)."""
+    if len(_lib_used) >= LIB_PER_VIDEO:
+        return False
     try:
         files = [os.path.join(RING_LIBRARY, f) for f in os.listdir(RING_LIBRARY) if f.endswith(".jpg")]
     except Exception:

@@ -159,7 +159,7 @@ def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str =
         # Clips from past videos are skipped, so walk through result pages until
         # there are enough fresh ones (searches are cached, see _search).
         videos, total = [], None
-        while params["page"] <= (3 if fights_only else 4):
+        while params["page"] <= (5 if fights_only else 4):
             data = _search(params, headers)
             if not data:
                 break
@@ -172,8 +172,11 @@ def fetch_pexels_videos(search_query: str, num_clips: int = 5, output_dir: str =
                 break
             params["page"] += 1
 
+        # Shuffle so every video picks a different subset, not always the same
+        # top-of-the-search clips (the main cause of videos repeating clips)
+        random.shuffle(videos)
         if allow_reuse:
-            # Fresh clips first, then the ones used longest ago
+            # Fresh clips first (shuffled), then the ones used longest ago
             age = {vid: k for k, vid in enumerate(history)}
             videos = [v for v in videos if str(v.get("id")) not in this_video]
             videos.sort(key=lambda v: age.get(str(v.get("id")), -1))

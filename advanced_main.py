@@ -123,6 +123,12 @@ def make_complete_video():
             "mma fighters cage", "mma fight", "mma sparring", "ufc fight",
             "mma takedown", "mma ground and pound", "mixed martial arts fight",
             "cage fight", "jiu jitsu grappling", "mma submission", "octagon fight",
+            "wrestling tournament", "college wrestling match", "wrestling training",
+            "wrestling practice sparring", "wrestlers duel mat", "wrestling competition",
+            "judo throw match", "judo fight tatami", "brazilian jiu jitsu match",
+            "bjj grappling roll", "mma clinch fight", "mma training partners",
+            "grappling match gym", "martial arts sparring fight", "cage grappling",
+            "wrestlers wrestling mat", "takedown martial arts", "combat sports fight",
         ]
         random.shuffle(query_pool)
         _fight_q = iter(query_pool * 3)
