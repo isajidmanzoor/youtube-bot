@@ -264,6 +264,11 @@ def _finalize(data, e, video_format, intelligence, universe=None):
             if len(re.findall(rf"(?<![a-z]){re.escape(last)}(?![a-z])", script.lower())) < 4:
                 star = find_star(e["title"]) or find_star(e["topic"])  # only a star the video is really about
         ws = wrestling_seo.build(star, f"{e['title']} {e['topic']}")
+        # An AEW video must not call itself WWE (and the other way round): fix the
+        # title's promotion when it names the wrong one, e.g. an MJF video saying WWE
+        _other = {"AEW": "WWE", "WWE": "AEW"}[ws["brand"]] if ws["brand"] in ("AEW", "WWE") else None
+        if _other and re.search(rf"\b{_other}\b", data["title"]) and not re.search(rf"\b{ws['brand']}\b", data["title"]):
+            data["title"] = re.sub(rf"\b{_other}\b", ws["brand"], data["title"])
         # The superstar's name is what fans search: lead the title with it when it fits
         if star and not find_star(data["title"]):
             longer = f"{star}: {data['title']}"

@@ -78,7 +78,8 @@ def build(star: str | None, headline: str) -> dict:
             show, show_tag, show_brand = name, tag, brand
             break
     named = "AEW" if re.search(r"\baew\b|all elite", low) else ("WWE" if re.search(r"\bwwe\b|\bwwf\b", low) else None)
-    brand = named or show_brand or star_brand(star) or "WWE"
+    # The star's own roster wins: an MJF video is AEW even when the headline says WWE
+    brand = star_brand(star) or named or show_brand or "WWE"
     year = datetime.now().year
 
     tags, hashtags = [], []
