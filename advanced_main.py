@@ -275,6 +275,11 @@ def make_complete_video():
 
         logger.info("🎞️  Step 8/9: Building Video...")
         update_studio_dashboard("rendering")
+        try:  # slow AI Horde queue works DURING the render, results feed future videos
+            from ring_shots import seed_library_start, seed_library_collect
+            seed_library_start(2)
+        except Exception:
+            seed_library_collect = None
         # Previous video's title goes on the end card, so viewers binge the channel
         watch_next_title = None
         try:
@@ -298,6 +303,11 @@ def make_complete_video():
             star_card=star_card,
         )
         if not video_path: raise RuntimeError("Video build failed")
+        try:
+            if seed_library_collect:
+                seed_library_collect()
+        except Exception:
+            pass
 
         # Add captions to video
         try:

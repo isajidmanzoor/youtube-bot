@@ -102,6 +102,10 @@ def _gen_pollinations(prompt: str) -> bytes | None:
 
 
 _horde_strikes = 0  # two misses: the queue is too slow today, stop waiting on it
+_HORDE_HEADERS = {"apikey": "0000000000", "Client-Agent": "wrestling-ring-shots:1.0:anonymous"}
+# anonymous key: anything over 576x576 needs kudos upfront (403 KudosUpfront),
+# so stay inside the free budget; the image is upscaled to 1920x1080 later anyway
+_HORDE_PARAMS = {"width": 576, "height": 320, "steps": 20, "n": 1, "sampler_name": "k_euler"}
 
 
 def _gen_aihorde(prompt: str, wait_s: int = 150) -> bytes | None:
@@ -112,10 +116,10 @@ def _gen_aihorde(prompt: str, wait_s: int = 150) -> bytes | None:
         return None
     import requests
     try:
-        headers = {"apikey": "0000000000", "Client-Agent": "wrestling-ring-shots:1.0:anonymous"}
+        headers = _HORDE_HEADERS
         sub = requests.post("https://aihorde.net/api/v2/generate/async", timeout=30, headers=headers,
                             json={"prompt": prompt[:900], "nsfw": False, "censor_nsfw": True,
-                                  "params": {"width": 1024, "height": 576, "steps": 24, "n": 1}})
+                                  "params": dict(_HORDE_PARAMS)})
         sub.raise_for_status()
         job = sub.json().get("id")
         if not job:
@@ -146,7 +150,7 @@ def _gen_aihorde(prompt: str, wait_s: int = 150) -> bytes | None:
         else:
             import base64
             data = base64.b64decode(img)
-        return data if len(data) > 20000 else None
+        return data if len(data) > 8000 else None  # 576x320 webp can be small
     except Exception as e:
         print(f"⚠️  AI Horde failed: {e}")
         return None
@@ -188,6 +192,21 @@ def _library_image(img_path: str) -> bool:
         return False
 
 
+def _finish_image(img_path: str):
+    """Trim the free-tier strip, keep 16:9, upscale to full HD."""
+    try:
+        from PIL import Image
+        im = Image.open(img_path).convert("RGB")
+        w, h = im.size
+        nh = int(h * 0.94)
+        nw = int(nh * 16 / 9)
+        left = max(0, (w - nw) // 2)
+        im.crop((left, 0, min(w, left + nw), nh)).resize((1920, 1080), Image.LANCZOS).save(
+            img_path, "JPEG", quality=92)
+    except Exception:
+        pass
+
+
 def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> str | None:
     """One AI arena ring action shot as an mp4 motion clip, or None.
     Image comes from Pollinations, then AI Horde (both free), then the local
@@ -203,16 +222,7 @@ def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> 
         if data:
             with open(img_path, "wb") as f:
                 f.write(data)
-            try:  # trim the free-tier strip, keep 16:9 at full HD
-                from PIL import Image
-                im = Image.open(img_path).convert("RGB")
-                w, h = im.size
-                nh = int(h * 0.94)
-                nw = int(nh * 16 / 9)
-                left = max(0, (w - nw) // 2)
-                im.crop((left, 0, min(w, left + nw), nh)).resize((1920, 1080)).save(img_path, quality=92)
-            except Exception:
-                pass
+            _finish_image(img_path)
             _save_to_library(img_path)
         elif not _library_image(img_path):
             print("⚠️  Ring shot skipped: no image service and empty library")
@@ -233,3 +243,71 @@ def make_ring_shot(out_dir: str, idx, hint: str = "", duration: float = 7.0) -> 
     except Exception as e:
         print(f"⚠️  Ring shot failed: {e}")
         return None
+
+
+# ---- Library seeding -------------------------------------------------------
+# The AI Horde anonymous queue is slow (often 10-30 min), too slow to wait on
+# per scene. So jobs are submitted just before the long video render and
+# collected after it: the results land in the library for FUTURE videos.
+_seed_jobs = []
+
+
+def seed_library_start(n: int = 2):
+    """Fire-and-forget AI Horde jobs; collect with seed_library_collect()."""
+    import requests
+    for _ in range(n):
+        action = next_action()
+        prompt = f"{ARENA}, {PEOPLE}, {action}, {SUFFIX}"
+        try:
+            sub = requests.post("https://aihorde.net/api/v2/generate/async", timeout=30,
+                                headers=_HORDE_HEADERS,
+                                json={"prompt": prompt[:900], "nsfw": False, "censor_nsfw": True,
+                                      "params": dict(_HORDE_PARAMS)})
+            jid = sub.json().get("id") if sub.status_code == 202 else None
+            if jid:
+                _seed_jobs.append(jid)
+            else:
+                print(f"!  Horde seed refused ({sub.status_code}): {sub.text[:120]}")
+                break
+        except Exception as e:
+            print(f"!  Horde seed submit failed: {e}")
+            break
+    if _seed_jobs:
+        print(f"*  {len(_seed_jobs)} AI Horde seed job(s) queued for the ring-shot library")
+
+
+def seed_library_collect():
+    """After the render: save finished seed jobs to the library, cancel the rest."""
+    import requests
+    done = 0
+    for job in _seed_jobs:
+        try:
+            st = requests.get(f"https://aihorde.net/api/v2/generate/status/{job}",
+                              timeout=30, headers=_HORDE_HEADERS).json()
+            if not st.get("done"):
+                requests.delete(f"https://aihorde.net/api/v2/generate/status/{job}",
+                                timeout=30, headers=_HORDE_HEADERS)
+                continue
+            gens = st.get("generations") or []
+            img = gens[0].get("img", "") if gens else ""
+            data = None
+            if img.startswith("http"):
+                r = requests.get(img, timeout=60)
+                if r.ok:
+                    data = r.content
+            elif img:
+                import base64
+                data = base64.b64decode(img)
+            if data and len(data) > 8000:
+                tmp = os.path.join(_DATA_DIR, f"seed_{job[:8]}.jpg")
+                with open(tmp, "wb") as f:
+                    f.write(data)
+                _finish_image(tmp)
+                _save_to_library(tmp)
+                os.remove(tmp)
+                done += 1
+        except Exception as e:
+            print(f"!  Horde seed collect failed: {e}")
+    _seed_jobs.clear()
+    if done:
+        print(f"*  {done} AI Horde ring shot(s) added to the library for future videos")
