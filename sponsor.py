@@ -140,6 +140,26 @@ def description_block() -> str:
             f"({NAME} is this channel's partner store; this video includes a promotion for it.)\n\n")
 
 
+def has_link(description: str) -> bool:
+    return DOMAIN.lower() in str(description or "").lower()
+
+
+def add_to_description(description: str) -> str:
+    """An existing description with the sponsor block added after its first
+    paragraph (the first lines show in search, so they stay first). Unchanged
+    when the link is already there or the sponsor is off."""
+    desc = str(description or "")
+    if not ENABLED or has_link(desc):
+        return desc
+    block = description_block().rstrip()
+    parts = re.split(r"\n\s*\n", desc.strip(), maxsplit=1)
+    if len(parts) == 2 and parts[0].strip():
+        return f"{parts[0].strip()}\n\n{block}\n\n{parts[1].strip()}"
+    if desc.strip():
+        return f"{desc.strip()}\n\n{block}"
+    return block
+
+
 def comment_line() -> str:
     if not ENABLED:
         return ""

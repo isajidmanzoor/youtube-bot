@@ -84,6 +84,13 @@ jobs:
           echo "All 3 attempts failed"
           exit 1
 
+      - name: Sponsor link on old videos
+        # Winner's Picks link on the channel's earlier videos and shorts, a few
+        # per run (newest first) until all of them have it; never fails the job
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: python sponsor_backfill.py
+
       - name: Trigger next run
         # Keep the loop alive after a failed run too; wait first so a lasting
         # problem (API limit, expired token) does not retrigger every few minutes

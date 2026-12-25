@@ -65,10 +65,15 @@ def upload_short(video_path, title, description, tags, main_video_id=None, hook=
         short_title = f"{title[:90]} #Shorts"
         full = f"▶️ Full video: https://youtu.be/{main_video_id}\n\n" if main_video_id else ""
         title = f"{hook.capitalize()}: {title}" if hook else title
+        try:
+            import sponsor
+            plug = sponsor.description_block()   # Winner's Picks link on every short too
+        except Exception:
+            plug = ""
         short_id = upload_video(
             video_path=video_path,
             title=short_title,
-            description=f"{title}\n\n{full}{CHANNEL_DISCLAIMER}\n\n⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n#Shorts #WWE #AEW #Wrestling",
+            description=f"{title}\n\n{full}{plug}{CHANNEL_DISCLAIMER}\n\n⚠️ Wrestling is performed by trained professionals. Never attempt these moves.\n\n#Shorts #WWE #AEW #Wrestling",
             tags=tags + ["shorts","youtubeshorts","wrestling shorts"],
             privacy="public",
         )
