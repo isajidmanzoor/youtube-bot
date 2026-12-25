@@ -144,6 +144,16 @@ def make_complete_video():
         spoken_script = re.sub(r"\[(PBP|COLOR)\]\s*", "", data["script"])
         timeline = scene_timeline(spoken_script, data.get("scenes", []), raw_audio, dur)
         data["description"] = retime_description(data["description"], timeline)
+        # Winner's Picks lower-third while the sponsor line is spoken
+        sponsor_spot = None
+        try:
+            import sponsor
+            from scene_sync import load_word_times
+            sponsor_spot = sponsor.spot(spoken_script, load_word_times(raw_audio) if raw_audio else [], dur)
+            if sponsor_spot:
+                logger.info(f"   Sponsor spot: {sponsor.NAME} at {sponsor_spot[0]:.0f}s for {sponsor_spot[1]:.0f}s")
+        except Exception as se:
+            logger.info(f"   Sponsor spot skipped: {se}")
         clips, used_queries, scene_clips = [], [], {}
 
         def _fetch(q, n):
@@ -307,6 +317,7 @@ def make_complete_video():
             scene_clips=scene_clips,
             watch_next=watch_next_title,
             star_card=star_card,
+            sponsor_spot=sponsor_spot,
         )
         if not video_path: raise RuntimeError("Video build failed")
         try:

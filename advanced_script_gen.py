@@ -238,6 +238,9 @@ def _finalize(data, e, video_format, intelligence, universe=None):
         script += " And remember, these are trained professionals taking real risks - never try these moves at home."
     if "comment" not in script[-500:].lower():
         script += " Drop your take in the comments, and subscribe so you do not miss the next breakdown."
+    # Winner's Picks: the partner store's spoken plug, just before the closing call to action
+    import sponsor
+    script = sponsor.inject(script, seed=e["title"])
     data["script"] = script
 
     scenes = [s for s in data.get("scenes", []) if isinstance(s, dict)]
@@ -303,6 +306,7 @@ def _finalize(data, e, video_format, intelligence, universe=None):
     timestamps = "\n".join(f"{s.get('time', '')} - {s.get('scene', '')}" for s in scenes if s.get("time"))
     data["description"] = (
         f"{intro}\n\n"
+        + sponsor.description_block()
         + seo_block
         + (f"⏱️ TIMESTAMPS\n{timestamps}\n\n" if timestamps else "")
         + f"🤼 ABOUT THIS CHANNEL\nHonest wrestling breakdowns: history, storylines, match psychology and the real athleticism behind the show.\n{fiction_line}{DISCLAIMER}\n\n"
@@ -315,7 +319,7 @@ def _finalize(data, e, video_format, intelligence, universe=None):
 
     question = data.get("comment_question") or f"What part of {e['topic'].lower()} should I cover next?"
     data["comment"] = (f"{question} 👇\n\n🤼 {DISCLAIMER}\n"
-                       "🔔 Subscribe for more honest wrestling breakdowns!")
+                       "🔔 Subscribe for more honest wrestling breakdowns!" + sponsor.comment_line())
 
     # Tags: primary keyword first, then the model's search phrases, then channel staples
     if universe:

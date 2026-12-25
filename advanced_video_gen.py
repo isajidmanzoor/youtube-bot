@@ -138,6 +138,7 @@ def build_advanced_video(
     scene_clips: dict = None,
     watch_next: str = None,
     star_card: dict = None,
+    sponsor_spot: tuple = None,
 ) -> str | None:
     """Build video with real zoom effects and scene-based editing.
 
@@ -356,6 +357,25 @@ def build_advanced_video(
         )
         if sub:
             layers.append(sub)
+
+        # 5b. Winner's Picks: sponsor lower-third while the voice reads the plug
+        if sponsor_spot:
+            try:
+                import sponsor
+                sp_start, sp_dur = float(sponsor_spot[0]), float(sponsor_spot[1])
+                sp_dur = max(3.0, min(sp_dur, total_dur - sp_start - 0.5))
+                strap = _make_chyron(sponsor.chyron(), sp_dur, sp_start)
+                if strap:
+                    layers.extend(strap)
+                else:
+                    overlay = _try_text(sponsor.chyron(), 40, "yellow", sp_dur, ("center", 55), sp_start)
+                    if overlay:
+                        layers.append(overlay)
+                cap = _try_text(sponsor.caption(), 28, "white", sp_dur, ("center", VIDEO_HEIGHT - 120), sp_start)
+                if cap:
+                    layers.append(cap)
+            except Exception:
+                pass
 
         # 6. Watch-next end card (last 12 seconds, above the CTA)
         if watch_next:

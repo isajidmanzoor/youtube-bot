@@ -89,6 +89,20 @@ python scheduler.py
 
 ---
 
+## 💎 Sponsor spot — "Winner's Picks" (Vaxaura)
+
+Har video me partner store ka ek chhota plug hota hai (`sponsor.py`):
+
+- **Voice**: closing call-to-action se theek pehle ek commentator "Winner's Picks" bolta hai (4 lines rotate hoti hain, title ke hisaab se fixed).
+- **Screen**: jab woh line boli jati hai, lower-third strap `WINNER'S PICKS · VAXAURA.COM` aur neeche rating / free shipping / COD ki line.
+- **Description**: sab se upar "💎 WINNER'S PICKS — presented by Vaxaura" block, shop link aur Google Maps (reviews) link ke sath, promotion disclosure ke sath.
+- **Pinned comment**: aakhri line me store ka link.
+- Uniqueness check sponsor paragraph ko ignore karta hai, is liye yeh "repeat" nahi ginta.
+
+Band karna ho: `SPONSOR_ENABLED=0`. Store badalna ho: `SPONSOR_NAME`, `SPONSOR_URL`, `SPONSOR_MAPS_URL`, `SPONSOR_WHAT`, `SPONSOR_PERKS`, `SPONSOR_RATING`.
+
+---
+
 ## 🕐 Upload Schedule (Pakistan Time)
 
 | Video | Time |

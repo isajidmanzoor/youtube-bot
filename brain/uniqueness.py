@@ -149,6 +149,11 @@ def is_fresh_text(text: str, kind: str, limit: float = TEXT_SIMILARITY_LIMIT) ->
 
 def fingerprint(script: str, k: int = 5) -> list:
     """MinHash signature of word k-grams — compact, compares scripts in O(64)."""
+    try:
+        import sponsor
+        script = sponsor.strip(script)   # same words in every video: not a repeat
+    except Exception:
+        pass
     w = _words(script)
     grams = {" ".join(w[i:i + k]) for i in range(max(1, len(w) - k + 1))}
     hashes = [zlib.crc32(g.encode()) for g in grams] or [0]
