@@ -164,3 +164,12 @@ def comment_line() -> str:
     if not ENABLED:
         return ""
     return f"\n💎 {SEGMENT} by {NAME} ({RATING}): {SITE}"
+
+
+def comment_text() -> str:
+    """A stand-alone owner comment for videos uploaded before the sponsor spot."""
+    if not ENABLED:
+        return ""
+    return (f"💎 {SEGMENT} by {NAME} ({RATING}): {SITE}\n"
+            f"📍 Reviews on Google Maps: {MAPS}\n"
+            f"{WHAT[:1].upper() + WHAT[1:]} · {PERKS}")

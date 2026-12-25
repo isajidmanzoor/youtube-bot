@@ -98,7 +98,7 @@ Har video me partner store ka ek chhota plug hota hai (`sponsor.py`):
 - **Description**: sab se upar "💎 WINNER'S PICKS — presented by Vaxaura" block, shop link aur Google Maps (reviews) link ke sath, promotion disclosure ke sath.
 - **Pinned comment**: aakhri line me store ka link.
 - **Shorts**: har short ki description me bhi wahi block.
-- **Purani videos**: har run ke baad `sponsor_backfill.py` 20 purani videos/shorts (newest first) ki description me link daal deta hai, jab tak sab me na aa jaye; progress `~/youtube_bot_data/sponsor_backfill.json` me. `SPONSOR_BACKFILL=0` se band, `SPONSOR_BACKFILL_MAX` se per-run tadaad.
+- **Purani videos**: har run ke baad `sponsor_backfill.py` 20 purani videos/shorts (newest first) ki description me link daal deta hai aur channel ki taraf se link wala comment bhi karta hai (API comment pin nahi kar sakti; pin Studio se hota hai), jab tak sab me na aa jaye; progress `~/youtube_bot_data/sponsor_backfill.json` me. `SPONSOR_BACKFILL=0` se band, `SPONSOR_BACKFILL_MAX` se per-run tadaad.
 - Uniqueness check sponsor paragraph ko ignore karta hai, is liye yeh "repeat" nahi ginta.
 
 Band karna ho: `SPONSOR_ENABLED=0`. Store badalna ho: `SPONSOR_NAME`, `SPONSOR_URL`, `SPONSOR_MAPS_URL`, `SPONSOR_WHAT`, `SPONSOR_PERKS`, `SPONSOR_RATING`.

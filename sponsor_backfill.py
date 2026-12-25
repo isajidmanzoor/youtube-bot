@@ -66,8 +66,26 @@ def update_body(snippet, description):
     return body
 
 
+def has_sponsor_comment(service, video_id):
+    """True when the channel already left a comment with the link on this video (1 quota unit)."""
+    resp = service.commentThreads().list(part="snippet", videoId=video_id, searchTerms=sponsor.DOMAIN,
+                                         maxResults=10, textFormat="plainText").execute()
+    for t in resp.get("items", []):
+        top = t.get("snippet", {}).get("topLevelComment", {}).get("snippet", {})
+        if sponsor.has_link(top.get("textOriginal") or top.get("textDisplay") or ""):
+            return True
+    return False
+
+
+def add_comment(service, video_id):
+    """Post the sponsor comment as the channel (the API cannot pin it; pinning is a Studio-only action)."""
+    service.commentThreads().insert(part="snippet", body={"snippet": {"videoId": video_id, "topLevelComment": {
+        "snippet": {"textOriginal": sponsor.comment_text()}}}}).execute()
+
+
 def backfill(service, max_updates=MAX_PER_RUN, state=None, skip_ids=()):
-    """Add the link to up to `max_updates` videos that lack it. Returns (updated, remaining)."""
+    """Give up to `max_updates` old videos the link in their description and an owner
+    comment with it, skipping whatever is already there. Returns (updated, remaining)."""
     state = state if state is not None else _load_state()
     already = set(state.get("updated", [])) | set(skip_ids)
     ids = [v for v in list_uploads(service) if v not in already]
@@ -80,20 +98,30 @@ def backfill(service, max_updates=MAX_PER_RUN, state=None, skip_ids=()):
         idx += 50
         resp = service.videos().list(part="snippet", id=",".join(batch)).execute()
         for item in resp.get("items", []):
-            vid, sn = item["id"], item.get("snippet", {})
-            if sponsor.has_link(sn.get("description", "")):
-                state.setdefault("updated", []).append(vid)   # already there (uploaded with it)
-                continue
             if updated >= max_updates:
                 remaining += 1
                 continue
-            new_desc = sponsor.add_to_description(sn.get("description", ""))
-            if len(new_desc) > 5000:       # YouTube's description limit
-                new_desc = new_desc[:4990].rstrip()
-            service.videos().update(part="snippet", body={"id": vid, "snippet": update_body(sn, new_desc)}).execute()
+            vid, sn = item["id"], item.get("snippet", {})
+            did = []
+            if not sponsor.has_link(sn.get("description", "")):
+                new_desc = sponsor.add_to_description(sn.get("description", ""))
+                if len(new_desc) > 5000:       # YouTube's description limit
+                    new_desc = new_desc[:4990].rstrip()
+                service.videos().update(part="snippet", body={"id": vid, "snippet": update_body(sn, new_desc)}).execute()
+                did.append("description")
+            try:
+                if not has_sponsor_comment(service, vid):
+                    add_comment(service, vid)
+                    did.append("comment")
+            except Exception as ce:
+                # comments disabled on that video, or a comment-API hiccup: never block the rest
+                if "quota" in str(ce).lower():
+                    raise
+                print(f"   ⚠️ comment skipped on {vid}: {str(ce)[:120]}")
             state.setdefault("updated", []).append(vid)
-            updated += 1
-            print(f"   💎 link added: https://youtu.be/{vid}  ({sn.get('title', '')[:50]})")
+            if did:
+                updated += 1
+                print(f"   💎 {' + '.join(did)}: https://youtu.be/{vid}  ({sn.get('title', '')[:50]})")
     state["done"] = remaining == 0
     _save_state(state)
     return updated, remaining
